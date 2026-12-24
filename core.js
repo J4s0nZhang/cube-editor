@@ -342,7 +342,8 @@ function save() { S.savedAt = Date.now(); if (IO) IO.save(S); try { localStorage
 function begin(label) { past.push({ label, boards: boardsCopy(), tagDefs: S.tagDefs }); if (past.length > 200) past.shift(); future = []; }
 function swapState(from, to) { const x = from.pop(); if (!x) return null; to.push({ label: x.label, boards: boardsCopy(), tagDefs: S.tagDefs }); S.boards = x.boards; S.tagDefs = x.tagDefs; emit('undo'); return x.label; }
 const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
-const find = uid => { for (const b in S.boards) { const c = S.boards[b].find(x => x.uid === uid); if (c) return { card: c, board: b }; } return null; };
+let live = false; const shown = () => live ? S.base : S.boards, everyCard = () => Object.values(S.boards).flat();
+const findIn = (o, uid) => { for (const b in o) { const c = o[b].find(x => x.uid === uid); if (c) return { card: c, board: b }; } return null; }, find = uid => findIn(S.boards, uid);
 function mapCards(uids, fn) { const set = new Set(uids); let n = 0; for (const b in S.boards) { let ch = false; const nx = S.boards[b].map(c => { if (!set.has(c.uid)) return c; const r = fn(c); if (r !== c) { ch = true; n++; } return r; }); if (ch) S.boards[b] = nx; } return n; }
 function defTag(t, color) { if (!S.tagDefs[t]) S.tagDefs = { ...S.tagDefs, [t]: { color: color || TAG_PALETTE[Object.keys(S.tagDefs).length % TAG_PALETTE.length] } }; else if (color) S.tagDefs = { ...S.tagDefs, [t]: { color } }; }
 const cleanTag = t => String(t || '').replace(/[;,"\n]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -361,17 +362,19 @@ const R = {
   add(cards, board) { const nx = cards.map(c => ({ ...c, uid: 'new:' + Date.now().toString(36) + ':' + (++seq), tags: (c.tags || []).slice(), raw: c.raw && c.raw.custom_name ? c.raw : {} })); nx.forEach(c => c.tags.forEach(t => defTag(t))); S.boards[board || 'mainboard'] = [...(S.boards[board || 'mainboard'] || []), ...nx]; return nx.map(c => c.uid); },
   cat(uids, cat) { return mapCards(uids, c => c.cat === cat ? c : { ...c, cat, raw: { ...c.raw, colorCategory: cat } }); }
 };
-function edit(label, fn) { const before = past.length; begin(label); const snap = past[past.length - 1], r = fn(); const same = snap.tagDefs === S.tagDefs && Object.keys({ ...snap.boards, ...S.boards }).every(b => snap.boards[b] === S.boards[b]); if (same) { past.length = before; return r; } emit('edit'); return r; }
+function edit(label, fn) { if (live) { subs.slice().forEach(f => f('paused')); return 0; } const before = past.length; begin(label); const snap = past[past.length - 1], r = fn(); const same = snap.tagDefs === S.tagDefs && Object.keys({ ...snap.boards, ...S.boards }).every(b => snap.boards[b] === S.boards[b]); if (same) { past.length = before; return r; } emit('edit'); return r; }
 
 const store = {
   get state() { return S; }, get storageOk() { return IO ? IO.ok() || storageOk : storageOk; },
   subscribe(f) { subs.push(f); return () => { subs = subs.filter(x => x !== f); }; },
-  boards: () => S.boards, cards: b => S.boards[b || 'mainboard'] || [], all: () => Object.values(S.boards).flat(), find,
+  /* Reads normally include edits not uploaded yet. showLive(true) makes every read return the Cube Cobra version instead, and pauses editing. */
+  get live() { return live; }, showLive(on) { live = !!on; },
+  boards: () => shown(), cards: b => shown()[b || 'mainboard'] || [], all: () => Object.values(shown()).flat(), find: uid => findIn(shown(), uid),
   tags() { const n = {}; store.all().forEach(c => c.tags.forEach(t => n[t] = (n[t] || 0) + 1)); return uniq([...Object.keys(S.tagDefs), ...Object.keys(n)]).map(t => ({ name: t, color: (S.tagDefs[t] || {}).color || '#6b7280', count: n[t] || 0 })); },
   createTag: (t, color) => { t = canonTag(t); if (t) edit('Create tag ' + t, () => defTag(t, color)); return t; },
   setTagColor: (t, color) => edit('Recolor ' + t, () => defTag(t, color)),
-  renameTag: (a, b) => { b = cleanTag(b); if (!b || a === b) return; edit(`Rename tag ${a} to ${b}`, () => { const d = { ...S.tagDefs }, col = d[a]; delete d[a]; d[b] = d[b] || col; S.tagDefs = d; mapCards(store.all().filter(c => c.tags.includes(a)).map(c => c.uid), c => ({ ...c, tags: uniq(c.tags.map(t => t === a ? b : t)) })); }); },
-  deleteTag: t => edit('Delete tag ' + t, () => { R.untag(store.all().map(c => c.uid), t); const d = { ...S.tagDefs }; delete d[t]; S.tagDefs = d; }),
+  renameTag: (a, b) => { b = cleanTag(b); if (!b || a === b) return; edit(`Rename tag ${a} to ${b}`, () => { const d = { ...S.tagDefs }, col = d[a]; delete d[a]; d[b] = d[b] || col; S.tagDefs = d; mapCards(everyCard().filter(c => c.tags.includes(a)).map(c => c.uid), c => ({ ...c, tags: uniq(c.tags.map(t => t === a ? b : t)) })); }); },
+  deleteTag: t => edit('Delete tag ' + t, () => { R.untag(everyCard().map(c => c.uid), t); const d = { ...S.tagDefs }; delete d[t]; S.tagDefs = d; }),
   tag: (u, t) => edit(`Tag ${plural(u.length, 'card')} ${canonTag(t)}`, () => R.tag(u, t)),
   untag: (u, t) => edit(`Remove ${canonTag(t)} from ${plural(u.length, 'card')}`, () => R.untag(u, t)),
   toggleTag: (uid, t) => { const c = find(uid).card; t = canonTag(t); return c.tags.includes(t) ? store.untag([uid], t) : store.tag([uid], t); },
@@ -418,7 +421,7 @@ const store = {
   init(snapshot) {
     let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* none */ }
     if (IO && IO.stored && (!saved || (IO.stored.savedAt || 0) > (saved.savedAt || 0))) saved = IO.stored;
-    if (saved && saved.boards && saved.base) { S = saved; S.tagDefs = S.tagDefs || {}; S.appliedInbox = S.appliedInbox || []; store.all().forEach(c => c.ot.length && (otCache[c.oid] = c.ot)); }
+    if (saved && saved.boards && saved.base) { S = saved; S.tagDefs = S.tagDefs || {}; S.appliedInbox = S.appliedInbox || []; everyCard().forEach(c => c.ot.length && (otCache[c.oid] = c.ot)); }
     else load(normalizeCube(snapshot));
     past = []; future = []; return S;
   },
@@ -452,7 +455,7 @@ const store = {
 const cloneBoards = b => { const o = {}; for (const k in b) o[k] = b[k].slice(); return o; };
 function load(cube) {
   S = { v: 1, cubeId: cube.id, name: cube.name, owner: cube.owner, version: cube.version, fetchedAt: Date.now(), base: cube.boards, boards: cloneBoards(cube.boards), tagDefs: {}, appliedInbox: [] };
-  uniq(store.all().flatMap(c => c.tags)).forEach(t => defTag(t));
+  uniq(everyCard().flatMap(c => c.tags)).forEach(t => defTag(t));
 }
 
 /* ---------- CSV in Cube Cobra's own column order ---------- */
@@ -480,7 +483,7 @@ function parseCommands(text) {
     const isHead = HEAD.test(t) && (/^(rename|delete) tag/i.test(t) || /^(?:tag|untag)\s+("[^"]+"|[^:]+):|^(?:add|remove|cut)(?:\s+to\s+\w+)?\s*:|^move\s+to\s+\w+\s*:|^swap\s*:|^category\s+\w+\s*:/i.test(t));
     const stray = /^[a-z][^;{]*:/.test(t); // card names start with a capital, so this is a mistyped command
     if (isHead || stray || !lines.length) lines.push({ line: i + 1, text: t }); else lines[lines.length - 1].text += (/[;:{]$/.test(lines[lines.length - 1].text) ? ' ' : '; ') + t; });
-  const pool = store.all(), byName = new Map(); pool.forEach(c => { const add = k => { byName.has(k) || byName.set(k, []); byName.get(k).includes(c) || byName.get(k).push(c); }; add(norm(c.name)); add(face(c.name)); });
+  const pool = everyCard(), byName = new Map(); pool.forEach(c => { const add = k => { byName.has(k) || byName.set(k, []); byName.get(k).includes(c) || byName.get(k).push(c); }; add(norm(c.name)); add(face(c.name)); });
   const ops = [], errors = [];
   const items = s => { const out = []; let cur = '', d = 0; for (const ch of s) { if (ch === '{') d++; if (ch === '}') d--; if (ch === ';' && d <= 0) { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out.map(x => x.trim().replace(/^[-*•]\s+/, '').replace(/^\d+x?\s+(?=[A-Z])/, '')).filter(Boolean); };
   const resolve = (s, op, line, boards) => { const cards = [], missing = [];
@@ -510,7 +513,7 @@ function parseCommands(text) {
 async function runCommands(text) {
   const plan = parseCommands(text), want = uniq(plan.ops.flatMap(o => o.op === 'add' ? o.names : o.op === 'swap' ? o.pairs.map(p => p.inName) : []));
   const got = new Map(); let notFound = [];
-  if (want.length) { const local = new Map(store.all().map(c => [norm(c.name), c])); const ask = want.filter(n => { const c = local.get(norm(n)); if (c) got.set(norm(n), { ...c, tags: [], raw: {} }); return !c; });
+  if (want.length) { const local = new Map(everyCard().map(c => [norm(c.name), c])); const ask = want.filter(n => { const c = local.get(norm(n)); if (c) got.set(norm(n), { ...c, tags: [], raw: {} }); return !c; });
     if (ask.length) { const r = await lookupCards(ask); r.found.forEach(c => { got.set(norm(c.name), c); got.set(face(c.name), c); }); notFound = r.missing; } }
   const getC = n => got.get(norm(n)) || got.get(face(n)); let n = 0;
   edit('Bulk update from commands', () => plan.ops.forEach(o => { const u = o.cards.map(c => c.uid);
@@ -518,8 +521,8 @@ async function runCommands(text) {
     else if (o.op === 'remove') n += R.remove(u); else if (o.op === 'move') n += R.move(u, o.board); else if (o.op === 'category') n += R.cat(u, o.cat);
     else if (o.op === 'add') { const cs = o.names.map(getC).filter(Boolean); if (cs.length) n += R.add(cs, o.board).length; }
     else if (o.op === 'swap') o.pairs.forEach(p => { const c = getC(p.inName), f = find(p.out.uid); if (!c || !f) return; const i = S.boards[f.board].findIndex(x => x.uid === p.out.uid); R.remove([p.out.uid]); const [nu] = R.add([c], f.board); const a = S.boards[f.board].slice(), x = a.pop(); a.splice(i, 0, x); S.boards[f.board] = a; n++; });
-    else if (o.op === 'renameTag') { const d = { ...S.tagDefs }, col = d[o.from]; delete d[o.from]; d[o.to] = d[o.to] || col || { color: TAG_PALETTE[0] }; S.tagDefs = d; n += mapCards(store.all().filter(c => c.tags.includes(o.from)).map(c => c.uid), c => ({ ...c, tags: uniq(c.tags.map(t => t === o.from ? o.to : t)) })); }
-    else if (o.op === 'deleteTag') { n += R.untag(store.all().map(c => c.uid), o.tag); const d = { ...S.tagDefs }; delete d[o.tag]; S.tagDefs = d; } }));
+    else if (o.op === 'renameTag') { const d = { ...S.tagDefs }, col = d[o.from]; delete d[o.from]; d[o.to] = d[o.to] || col || { color: TAG_PALETTE[0] }; S.tagDefs = d; n += mapCards(everyCard().filter(c => c.tags.includes(o.from)).map(c => c.uid), c => ({ ...c, tags: uniq(c.tags.map(t => t === o.from ? o.to : t)) })); }
+    else if (o.op === 'deleteTag') { n += R.untag(everyCard().map(c => c.uid), o.tag); const d = { ...S.tagDefs }; delete d[o.tag]; S.tagDefs = d; } }));
   return { changed: n, notFound, missing: plan.missing, errors: plan.errors };
 }
 /* cube-inbox.js beside the page: window.CUBE_INBOX = {id, note, commands}. Resolves null when there is nothing new. */

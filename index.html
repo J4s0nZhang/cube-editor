@@ -63,6 +63,11 @@ select.in{padding-right:4px;cursor:pointer}
 .seg-ctl button:hover{color:var(--ink)}
 .seg-ctl button[aria-pressed=true]{background:var(--hi);color:var(--ink)}
 .seg-ctl b{font-weight:600}
+#which{flex:none}#which button:disabled{opacity:.55;cursor:default}
+.k{display:inline-block;width:14px;height:14px;border-radius:3px;box-shadow:inset 0 0 0 3px #8fd36b;vertical-align:-2px}.k.out{box-shadow:inset 0 0 0 3px #ff9a7a}
+[data-chg]{--cg:#8fd36b}[data-chg=Leaving]{--cg:#ff9a7a}
+.card[data-chg]:not([aria-selected=true])::after{box-shadow:inset 0 0 0 3px var(--cg)}.row[data-chg]{box-shadow:inset 3px 0 0 var(--cg)}
+.mnav button .was{display:block;color:var(--ac);margin-top:1px}
 .sp{flex:1}
 #add-wrap{position:relative}#add-card{width:190px}
 
@@ -267,14 +272,18 @@ details summary{cursor:pointer;font-weight:500}
 .box{background:var(--panel);border-radius:10px;padding:18px 20px;margin-bottom:18px}
 
 @media (max-width:1240px){.cmpm .rows .v .dim{display:none}#top{gap:8px}#top h1{max-width:130px}#tabs button{padding:2px 8px 0}}
+@media (max-width:1500px){#add-card{width:148px}#tools{gap:8px}}
+@media (max-width:1240px){#sync-state .lbl2{display:none}#top h1{max-width:96px}.srch{min-width:150px}}
+@media (min-width:1000px) and (max-width:1100px){#top h1{display:none}}
 @media (max-width:999px){
  #rail{display:none}#top{height:auto;flex-wrap:wrap;padding:7px 10px 0;gap:4px 8px}
- #top h1{order:0;flex:1;max-width:none}#top .grp{order:1}#sync-state{order:2}#tabs{order:4;width:100%;overflow-x:auto;scrollbar-width:none;height:38px}.srch{order:3;flex:1 0 100%;max-width:none;margin:0}
+ #top h1{order:0;flex:1;max-width:none}#top .grp{order:1}#sync-state{order:2}#which{order:2}#tabs{order:4;width:100%;overflow-x:auto;scrollbar-width:none;height:38px}.srch{order:3;flex:1 0 100%;max-width:none;margin:0}
  .mx{grid-template-columns:minmax(0,1fr)}.mnav{display:none}.msec{padding:20px 16px 26px}
  .cmd,.syn{grid-template-columns:minmax(0,1fr)}.syn{gap:26px}
  .bfly{grid-template-columns:max-content 1fr 1fr}.bfly .nt{display:none}.doc{padding:20px 16px 60px}
 }
 @media (max-width:700px){
+ #top h1{display:none}#top .grp{margin-right:auto}
  .bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:6px 10px}.bar>*{flex:none}#tagbar,#cmpbar{flex-wrap:wrap;overflow:visible}#tags{flex-wrap:nowrap;flex:0 0 100%}#tags>*{flex:none}
  #tagbar .sp,#cmpbar .sp{display:none}#compare-link{flex:1 1 150px!important;width:0!important}#groups{width:100%;overflow-x:auto}
  #sync-state .lbl2{display:none}.det{grid-template-columns:minmax(0,1fr);width:auto}.det .big{max-width:250px;margin:auto}
@@ -295,6 +304,7 @@ details summary{cursor:pointer;font-weight:500}
   </nav>
   <div class="srch" id="srch"><input class="in" id="search" type="text" placeholder="Search cards" aria-label="Search cards" autocomplete="off" spellcheck="false"><button class="b q sq" id="search-help" aria-label="Search help" title="Search help"></button></div>
   <div class="grp"><button class="b q sq" id="undo" aria-label="Undo"></button><button class="b q sq" id="redo" aria-label="Redo"></button></div>
+  <div class="seg-ctl" id="which" role="group" aria-label="Which cube to show"><button data-live="1">Current</button><button data-live="0">With edits</button></div>
   <button class="b" id="sync-state" data-view="sync"><i class="dot"></i><span id="sync-txt"></span></button>
  </header>
  <div id="strips"></div>
@@ -309,7 +319,7 @@ details summary{cursor:pointer;font-weight:500}
   <label id="board-l">Board <select class="in" id="board"></select></label>
   <button class="b q" id="selmode" aria-pressed="false">Select</button>
   <span class="dim sm" id="count" aria-live="polite"></span><span class="sp"></span>
-  <form id="add-wrap"><input class="in" id="add-card" placeholder="Add a card by name" aria-label="Add a card by name" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-autocomplete="list"></form>
+  <form id="add-wrap"><input class="in" id="add-card" placeholder="Add a card" aria-label="Add a card by name" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-autocomplete="list"></form>
  </div>
  <div id="body">
   <aside id="rail" aria-label="Card details"></aside>
@@ -322,7 +332,7 @@ details summary{cursor:pointer;font-weight:500}
 <div id="float" hidden></div><div id="tip" hidden></div>
 <dialog id="dlg"></dialog>
 <script src="snapshot.js"></script>
-<script src="core.js?v=my25iz30"></script>
+<script src="core.js?v=my25wlph"></script>
 <script>
 'use strict';
 Cube.store.init(window.CUBE_SNAPSHOT); Cube.imageFallback();
@@ -348,17 +358,24 @@ if(!st.boards()[prefs.board])prefs.board='mainboard';
 /* ---------- undo, with two-part edits undone together ---------- */
 let pairs=new Set(),hold=false;
 function together(a,b){hold=true;const n0=st.history().length;a();b();hold=false;const n=st.history().length;if(n===n0+2)pairs.add(n);refresh()}
-function undo(){const n=st.history().length,two=pairs.has(n);const l=st.undo();if(two)st.undo();if(l){prune();toast('Undid: '+l)}}
-function redo(){const two=pairs.has(st.history().length+2);const l=st.redo();if(two)st.redo();if(l){prune();toast('Redid: '+l)}}
-st.subscribe(w=>{if(w==='edit'){const n=st.history().length;pairs.forEach(x=>x>=n&&pairs.delete(x))}if(w==='load'||w==='sync')pairs.clear();if(!hold)refresh()});
+/* Which cube is on screen: with the edits not uploaded yet (the default), or as it is on Cube Cobra now. */
+let showLive=false,pend=null,chg={in:new Set(),out:new Set()};
+const canLive=()=>['cube','metrics','compare'].includes(V());
+function setLive(on){if(showLive===on)return;showLive=on;closeDrawer();closeMenu();refresh();prune();drawSelbar();if(!work.hidden)drawRail()}
+function pickCube(){pend=st.diff();if(!pend.total)showLive=false;st.showLive(showLive&&canLive());chg={in:new Set([...pend.added,...pend.moved].map(x=>x.card.uid)),out:new Set([...pend.removed,...pend.moved].map(x=>x.card.uid))}}
+function paused(){toast('This is the cube on Cube Cobra, so editing is paused.',{err:1,act:['Show my changes',()=>setLive(false)]})}
+function undo(){setLive(false);const n=st.history().length,two=pairs.has(n);const l=st.undo();if(two)st.undo();if(l){prune();toast('Undid: '+l)}}
+function redo(){setLive(false);const two=pairs.has(st.history().length+2);const l=st.redo();if(two)st.redo();if(l){prune();toast('Redid: '+l)}}
+st.subscribe(w=>{if(w==='paused')return paused();if(w==='edit'){const n=st.history().length;pairs.forEach(x=>x>=n&&pairs.delete(x))}if(w==='load'||w==='sync')pairs.clear();if(!hold)refresh()});
 function prune(){sel.forEach(u=>st.find(u)||sel.delete(u));if(pinned&&!pinned.foreign&&!st.find(pinned.uid))pinned=null;syncSel()}
 const PAST={File:'Filed',Tag:'Tagged',Untag:'Untagged',Move:'Moved',Remove:'Removed',Add:'Added',Create:'Created',Recolor:'Recolored',Rename:'Renamed',Delete:'Deleted',Discard:'Discarded',Bulk:'Applied bulk'};
 const label=()=>{let l=st.undoLabel().replace(/^Tag (\d+ cards?) (.*)$/,'Tag $1 “$2”');return l.replace(/^\w+/,w=>PAST[w]||w)};
-function done(n,none){n?toast(label(),{undo:1}):toast(none||'Nothing to change.')}
+function done(n,none){if(st.live)return paused();n?toast(label(),{undo:1}):toast(none||'Nothing to change.')}
 
 /* ---------- toasts, menus, dialogs, tooltip ---------- */
 function toast(t,o){o=o||{};const d=document.createElement('div');d.className='toast'+(o.err?' err':'');const s=document.createElement('span');s.textContent=t;d.append(s);
  if(o.undo){const b=document.createElement('button');b.textContent='Undo';b.onclick=()=>{d.remove();undo()};d.append(b)}
+ if(o.act){const b=document.createElement('button');b.textContent=o.act[0];b.onclick=()=>{d.remove();o.act[1]()};d.append(b)}
  const T=$('#toasts');T.replaceChildren();T.append(d);setTimeout(()=>d.remove(),o.err?7000:4500)}
 let menuEl=null,menuBtn=null;
 function closeMenu(focus){if(!menuEl)return;menuEl.remove();menuEl=null;const b=menuBtn;menuBtn=null;if(b){b.setAttribute('aria-expanded','false');if(focus&&b.isConnected)b.focus()}}
@@ -394,7 +411,7 @@ function cardEl(c,k,mode){ // elements are reused while the card object and mode
   el.innerHTML=list?`<span class="sw" style="--k:${kv(c)}"></span>${tk}<span class="nm">${E(c.name)}</span>${pips(c)}<span class="ck">${ic('check')}</span>`:face(c)+tk+`<span class="ck">${ic('check')}</span>`;cache.set(key,el)}
  return el}
 let tagSig='';
-function mark(el){const c=el._c;if(V()==='tag'){el.removeAttribute('aria-selected');const on=!!tag&&c.tags.includes(tag);el.setAttribute('aria-pressed',on);el.style.setProperty('--tg',tagCol[tag]||'#888')}else{el.removeAttribute('aria-pressed');el.setAttribute('aria-selected',curSel().has(c.uid))}el.classList.remove('drag-src')}
+function mark(el){const c=el._c;if(V()==='tag'){el.removeAttribute('aria-selected');const on=!!tag&&c.tags.includes(tag);el.setAttribute('aria-pressed',on);el.style.setProperty('--tg',tagCol[tag]||'#888')}else{el.removeAttribute('aria-pressed');el.setAttribute('aria-selected',curSel().has(c.uid))}el.classList.remove('drag-src');const k=V()==='cube'&&(st.live?chg.out.has(c.uid)&&'Leaving':chg.in.has(c.uid)&&'New');if(k)el.dataset.chg=k;else delete el.dataset.chg;el.setAttribute('aria-label',c.name+(k?', '+k.toLowerCase():''))}
 const cardOf=t=>t&&t.closest&&t.closest('#work .card,#work .row,#tray-c .card');
 const inOrder=()=>$$('#work .card,#work .row').concat($$('#tray-c .card'));
 
@@ -418,7 +435,7 @@ function total(){if(V()==='compare'){const r=cmpRes();return cmp.mode==='both'?r
 function drawWork(){
  const sx=work.scrollLeft,sy=work.scrollTop,fu=document.activeElement&&document.activeElement._c&&document.activeElement._c.uid,mode0=V(),lay=prefs.lay,by=mode0==='compare'&&prefs.by==='board'?'color':prefs.by;
  const tags=st.tags();tagCol={};tags.forEach(t=>tagCol[t.name]=t.color);tagSig=JSON.stringify(tagCol);if(cache.size>3500)cache.clear();
- const cards=visible(),tot=total();$('#count').textContent=cards.length===tot?P(tot):cards.length+' of '+P(tot);
+ const cards=visible(),tot=total();$('#count').textContent=cards.length===tot?P(tot):cards.length+' of '+P(tot);{const nw=mode0==='cube'&&!st.live?cards.filter(c=>chg.in.has(c.uid)).length:0;if(nw)$('#count').insertAdjacentHTML('beforeend',`, ${nw} new <i class="k"></i>`)}
  const wrap=document.createElement('div');wrap.setAttribute('role','group');
  let gs=groupsOf(cards,by);if(by==='board'){const ids=new Set(cards.map(c=>c.uid));gs.forEach(g=>g.cards=g.cards.filter(c=>ids.has(c.uid)))}
  gs.forEach(g=>g.cards=Cube.sort(g.cards,prefs.sort));
@@ -447,7 +464,7 @@ function landSubs(cs){const f=cs.filter(c=>Cube.fixingColors(c).length>1),o=cs.f
 function emptyBox(tot){const d=document.createElement('div');d.className='empty';const nm=Cube.BOARD_NAMES[prefs.board]||prefs.board;
  if(q||tot)d.innerHTML=`<h2>No cards match</h2><p>${q?'Nothing here matches “'+E(q)+'”. Try fewer words, or open the search help for what you can type.':'Change the Show filter to see more cards.'}</p>${q?'<button class="b" id="clear-q">Clear search</button>':''}`;
  else if(V()==='compare')d.innerHTML='<h2>None</h2><p>There are no cards in this group. Pick another one above.</p>';
- else d.innerHTML=`<h2>${E(nm)} is empty</h2><p>Type a name in “Add a card by name”, or drag cards onto it from another board.</p><button class="b" id="to-main">Show the mainboard</button>`;return d}
+ else d.innerHTML=`<h2>${E(nm)} is empty</h2><p>Type a name in “Add a card”, or drag cards onto it from another board.</p><button class="b" id="to-main">Show the mainboard</button>`;return d}
 function sizeCols(){const pad=24,g=10,av=work.clientWidth-pad,s=+prefs.size,fit=Math.floor((av-g*(lanes-1))/lanes);const cw=s||Math.min(230,Math.max(118,fit));work.style.setProperty('--cw',cw+'px');work.style.setProperty('--strip',Math.max(18,Math.round(cw*.148))+'px');work.style.setProperty('--gw',(s||150)+'px');
  const w=prefs.lay==='grid'?(s||160):cw,h=w*devicePixelRatio>185;if(h!==hiRes){hiRes=h}}
 let rz;new ResizeObserver(()=>{if(work.hidden)return;const h=hiRes;sizeCols();if(h!==hiRes)drawWork()}).observe(work);
@@ -480,7 +497,7 @@ function details(c){dlgCard=c;dlgFace='';drawDet()}
 function drawDet(){const x=info(dlgCard);if(!x||(!x.board&&!x.c.foreign)){dlg.close();return}const [h,f]=factsHtml(x,dlgFace,true);const a=dlg.open&&document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.act:null;openDlg(`<div class="det"><div>${h}</div><div class="facts">${f}</div></div>`);if(a){const b=dlg.querySelector(`[data-act="${a}"]`);b&&b.focus()}}
 const catMenu=()=>Cube.CATS.map(k=>`<button class="mi" data-v="${k}"><i class="sw" style="--k:var(--${L4[k]})"></i>${k}</button>`).join('');
 const tagMenu=(have)=>`<form><input class="in" placeholder="New tag" aria-label="New tag" style="width:130px"><button class="b pri">Add</button></form>`+st.tags().filter(t=>!have||!have.includes(t.name)).map(t=>`<button class="mi" data-v="${E(t.name)}"><i class="sw" style="--k:${E(t.color)}"></i>${E(t.name)}</button>`).join('');
-function addForeign(cs,b){if(!cs.length)return;const ids=st.add(cs.map(c=>({...c,foreign:undefined,tags:[]})),b);csel.clear();toast(label()+' to '+(b==='maybeboard'?'maybeboard':'your cube'),{undo:1});refresh();return ids}
+function addForeign(cs,b){if(!cs.length)return;if(st.live)return paused();const ids=st.add(cs.map(c=>({...c,foreign:undefined,tags:[]})),b);csel.clear();toast(label()+' to '+(b==='maybeboard'?'maybeboard':'your cube'),{undo:1});refresh();return ids}
 function factClick(e,inDlg){const b=e.target.closest('button');if(!b||b.dataset.close!=null)return;const x=info(inDlg?dlgCard:railUid&&shown);if(!x)return;const c=x.c,u=[c.uid];
  if(b.dataset.untag!=null)return done(st.untag(u,b.dataset.untag));
  if(b.dataset.not){const pos=c.tags.find(t=>t.toLowerCase()===b.dataset.not);if(pos)return done(st.untag(u,pos));return done(st.tag(u,'not:'+b.dataset.not))}
@@ -537,7 +554,7 @@ function paintCard(el){if(paint.u.has(el._c.uid)||el._c.tags.includes(tag)===pai
 let px=0,py=0,raf=0,lastPaint=null;
 addEventListener('pointermove',e=>{px=e.clientX;py=e.clientY;
  if(paint){const es=e.getCoalescedEvents?e.getCoalescedEvents():[e];(es.length?es:[e]).forEach(p=>{const from=lastPaint||[p.clientX,p.clientY],n=Math.max(1,Math.ceil(Math.hypot(p.clientX-from[0],p.clientY-from[1])/9));for(let i=1;i<=n;i++){const el=cardOf(document.elementFromPoint(from[0]+(p.clientX-from[0])*i/n,from[1]+(p.clientY-from[1])*i/n));el&&paintCard(el)}lastPaint=[p.clientX,p.clientY]});return}
- if(press&&!drag&&!box&&Math.hypot(px-press.x,py-press.y)>5){if(press.el&&!press.shift&&V()==='cube')startDrag();else if(work.contains(press.el)||!press.el)startBox()}});
+ if(press&&!drag&&!box&&Math.hypot(px-press.x,py-press.y)>5){if(press.el&&!press.shift&&V()==='cube'){if(st.live){press=null;return paused()}startDrag()}else if(work.contains(press.el)||!press.el)startBox()}});
 function loop(){raf=0;if(!drag&&!box)return;
  const r=work.getBoundingClientRect(),z=54,sp=d=>Math.min(22,Math.ceil((z-d)/2.6));let dx=0,dy=0;
  if(px>r.left-30&&px<r.right+30){if(py-r.top<z&&py>r.top-40)dy=-sp(Math.max(0,py-r.top));else if(r.bottom-py<z&&py<r.bottom+(box?60:0))dy=sp(Math.max(0,r.bottom-py))}
@@ -669,9 +686,9 @@ const M={
   ${X.m.archetypes.map(a=>{const e=a.enablers.length,p=a.payoffs.length,w=(x)=>`calc((100% - 52px) * ${X.v(x,n)/mx})`,b=(x,k,l,c)=>x?`<button class="s" style="--k:${k};width:${w(x)}" data-d="${dr(a.name+': '+l,c,X.foreign)}" data-tip="${E(l)}: ${x}" aria-label="${E(a.name+', '+l)}: ${x}"></button>`:'';return `<span class="nm">${a.name} ${a.topColors.length?pairSw(a.topColors.join('')):''}<small>${a.targets?`<button class="lk" data-d="${dr(a.name+': '+a.targetLabel,a.targets,X.foreign)}">${a.targets.length} big targets</button>`:a.both?a.both+' do both':''}</small></span><div class="l">${b(e,'var(--ac)',a.enablerLabel,a.enablers)}<span>${X.f(e,n)}</span></div><div class="r">${b(p,'#e3ddcf',a.payoffLabel,a.payoffs)}<span>${X.f(p,n)}</span></div><span class="nt">${a.note?'<span style="color:var(--ink)">'+a.note+'</span>. ':''}${E(a.enablerLabel)}; ${E(a.payoffLabel[0].toLowerCase()+a.payoffLabel.slice(1))}</span>`}).join('')}</div>`}}
 };
 function pairRows(X,ps,split,avgLine){return `<div class="rows">${ps.map(x=>`<span class="nm">${x.pair?pairSw(x.pair):'<i class="sw" style="--k:var(--M)"></i>'}${x.name}</span><div class="trk">${split(x).map(([cs,l,t])=>S(X,cs.length,X.m.n,X.max[0],'#c9cacc',t,x.name+', '+l,cs)).join('')}</div>${val(X,x.count,X.m.n)}`).join('')}</div>`+(avgLine?'<div class="leg" style="margin-top:14px"><span><i style="--k:#c9cacc"></i>Creatures</span><span><i class="t" style="--k:#c9cacc"></i>Noncreatures</span></div>':'')}
-function drawMetrics(){const cards=st.cards(),m=Cube.metrics(cards);drills=[];
+function drawMetrics(){const cards=st.cards(),m=Cube.metrics(cards);drills=[];const was=pend&&pend.total&&!st.live?Cube.metrics(st.state.base.mainboard):null;
  if(!cards.length){page.innerHTML='<div class="empty"><h2>No cards to measure</h2><p>Add cards to the mainboard first.</p></div>';return}
- page.innerHTML=`<div class="mx"><nav class="mnav" aria-label="Metrics"><div>${Cube.METRICS.map(x=>`<button data-jump="${x.id}"><b>${E(x.name)}</b><span>${E(M[x.id].head(m))}</span></button>`).join('')}</div></nav><div>${Cube.METRICS.map(x=>`<section class="msec" id="m-${x.id}" data-metric-section="${x.id}"><h2>${E(x.name)}</h2><p>${E(x.about.replace(/ Detected from card data.*/,''))}</p>${M[x.id].html(ctx(m,cards,{max:M[x.id].scale(m,false)}))}</section>`).join('')}</div></div>`}
+ page.innerHTML=`<div class="mx"><nav class="mnav" aria-label="Metrics"><div>${Cube.METRICS.map(x=>`<button data-jump="${x.id}"><b>${E(x.name)}</b><span>${E(M[x.id].head(m))}</span>${was&&M[x.id].head(was)!==M[x.id].head(m)?`<span class="was">Current: ${E(M[x.id].head(was))}</span>`:''}</button>`).join('')}</div></nav><div>${Cube.METRICS.map(x=>`<section class="msec" id="m-${x.id}" data-metric-section="${x.id}"><h2>${E(x.name)}</h2><p>${E(x.about.replace(/ Detected from card data.*/,''))}</p>${M[x.id].html(ctx(m,cards,{max:M[x.id].scale(m,false)}))}</section>`).join('')}</div></div>`}
 page.addEventListener('click',e=>{const j=e.target.closest('[data-jump]');if(j)$('#m-'+j.dataset.jump).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});const d=e.target.closest('[data-d]');if(d)openDrawer(drills[+d.dataset.d],d)});
 let drawerBack=null;
 function openDrawer(d,from){if(!d)return;drawerBack=from;const w=$('#drawer');w.innerHTML=`<header><h2>${E(d.title)} <span class="dim">${d.cards.length}</span></h2>${d.foreign||!d.cards.length?'':'<button class="b" id="dr-sel">Select in cube</button>'}<button class="b q sq" id="dr-x" aria-label="Close">${ic('x')}</button></header><div class="scr"><div class="grid"></div></div>`;const g=w.querySelector('.grid');
@@ -747,17 +764,20 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-backup]')){Cube
 
 /* ---------- strips: inbox and storage ---------- */
 function drawStrips(){const s=$('#strips');let h='';if(noStore||!st.storageOk)h+=`<div class="strip warn"><span>This browser is not saving your work, so closing the page loses it. Download a backup before you leave.</span><button class="b" data-backup>Download backup</button></div>`;
- if(inbox)h+=`<div class="strip" id="inbox"><span><b style="font-weight:600">Claude sent changes.</b> ${E(inbox.note)}</span><button class="b pri" id="inbox-go">Review</button><button class="b" id="inbox-no">Dismiss</button></div>`;if(s._h!==h){s._h=h;s.innerHTML=h}}
+ if(inbox)h+=`<div class="strip" id="inbox"><span><b style="font-weight:600">Claude sent changes.</b> ${E(inbox.note)}</span><button class="b pri" id="inbox-go">Review</button><button class="b" id="inbox-no">Dismiss</button></div>`;if(st.live)h+=`<div class="strip which"><span>This is your cube as it is on Cube Cobra now. Editing is paused.${V()==='cube'&&chg.out.size?' Cards marked <i class="k out"></i> leave with your edits.':''}</span><button class="b" data-live="0">Show with edits</button></div>`;
+ if(s._h!==h){s._h=h;s.innerHTML=h}}
+document.addEventListener('click',e=>{const lv=e.target.closest('[data-live]');if(lv)setLive(lv.dataset.live==='1')});
 $('#strips').addEventListener('click',e=>{if(e.target.closest('#inbox-go')){cmdText=inbox.commands;inboxText=inbox.id;cmdResult='';inbox=null;go('commands')}else if(e.target.closest('#inbox-no')){Cube.markInbox(inbox.id);inbox=null;drawStrips()}});
 
 /* ---------- drawing ---------- */
 function drawBars(){const v=V();$('#tagbar').hidden=v!=='tag';$('#cmpbar').hidden=v!=='compare';if(v==='tag')drawTagbar();if(v==='compare')drawCmpbar();
- const t=isCards();$('#tools').hidden=!t;$('#board-l').hidden=v==='compare'||prefs.by==='board';$('#add-wrap').hidden=v!=='cube';$('#selmode').hidden=v==='tag'||railOn2();$('#inside-l').hidden=prefs.lay!=='stacks';$('#size-l').hidden=prefs.lay==='list';
+ const t=isCards();$('#tools').hidden=!t;$('#board-l').hidden=v==='compare'||prefs.by==='board';$('#add-wrap').hidden=v!=='cube'||st.live;$('#selmode').hidden=v==='tag'||railOn2();$('#inside-l').hidden=prefs.lay!=='stacks';$('#size-l').hidden=prefs.lay==='list';
  const g=$('#group-by');g.innerHTML=Object.entries(Cube.GROUPS).filter(([k])=>v!=='compare'||k!=='board').map(([k,n])=>`<option value="${k}">${n}</option>`).join('');g.value=v==='compare'&&prefs.by==='board'?'color':prefs.by;$('#inside').value=prefs.inside;$('#sort').value=prefs.sort;$('#size').value=prefs.size;
  $('#board').innerHTML=Object.keys(st.boards()).map(b=>`<option value="${E(b)}">${E(Cube.BOARD_NAMES[b]||b)} (${st.cards(b).length})</option>`).join('');$('#board').value=prefs.board;$$('#viewsw button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lay===prefs.lay))}
 const railOn2=()=>innerWidth>=1000;
-function drawTop(){$('#cname').textContent=st.state.name;document.title=st.state.name;const u=$('#undo'),r=$('#redo');u.disabled=!st.canUndo();r.disabled=!st.canRedo();u.title=st.canUndo()?'Undo: '+st.undoLabel()+' (Ctrl+Z)':'Nothing to undo';r.title='Redo (Ctrl+Shift+Z)';const n=st.diff().total;$('#sync-txt').innerHTML=n?`${P(n,'change')}<span class="lbl2"> to upload</span>`:'Up to date';$('#sync-state').classList.toggle('dirty',!!n);$$('[data-view]').forEach(b=>b.dataset.view===V()?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'))}
-function refresh(){savePrefs();if(!st.boards()[prefs.board])prefs.board='mainboard';drawTop();drawStrips();const cards=isCards();work.hidden=!cards;page.hidden=cards;$('#rail').hidden=!cards;drawBars();
+function drawTop(){$('#cname').textContent=st.state.name;document.title=st.state.name;const u=$('#undo'),r=$('#redo');u.disabled=!st.canUndo();r.disabled=!st.canRedo();u.title=st.canUndo()?'Undo: '+st.undoLabel()+' (Ctrl+Z)':'Nothing to undo';r.title='Redo (Ctrl+Shift+Z)';const n=st.diff().total;$('#sync-txt').innerHTML=n?`${P(n,'change')}<span class="lbl2"> to upload</span>`:'Up to date';$('#sync-state').classList.toggle('dirty',!!n);
+ const why=!n?'You have no edits waiting, so both are the same':!canLive()?'This page always works on your edits':'';$$('#which button').forEach(b=>{const l=b.dataset.live==='1';b.disabled=!!why;b.setAttribute('aria-pressed',l===st.live);b.title=why||(l?'Your cube as it is on Cube Cobra now':'Your cube as if your edits were already uploaded')});$$('[data-view]').forEach(b=>b.dataset.view===V()?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'))}
+function refresh(){savePrefs();pickCube();if(!st.boards()[prefs.board])prefs.board='mainboard';drawTop();drawStrips();const cards=isCards();work.hidden=!cards;page.hidden=cards;$('#rail').hidden=!cards;drawBars();
  if(cards){page.innerHTML='';drawTray();drawWork();drawRail()}else{work.replaceChildren();$('#tray-c').replaceChildren();$('#tray').hidden=true;const y=page.scrollTop;({metrics:drawMetrics,compare:drawCmpPage,commands:drawCommands,sync:drawSync})[V()]();page.scrollTop=y}
  if(cards&&!cmp.cur&&V()==='compare')drawCmpPage();drawSelbar();flo.hidden=true;if(dlg.open&&dlgCard)drawDet()}
 function go(v){if(v!==V()){$('#toasts').replaceChildren();closeDrawer();page.scrollTop=0;cmp.err='';syncMsg='';if(pinned&&pinned.foreign)pinned=null;if(shown&&shown.foreign)shown=null;if(v==='tag')sel.clear()}closeDrawer();prefs.view=v;tip.hidden=true;refresh()}
