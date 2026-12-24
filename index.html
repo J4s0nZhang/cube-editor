@@ -322,7 +322,7 @@ details summary{cursor:pointer;font-weight:500}
 <div id="float" hidden></div><div id="tip" hidden></div>
 <dialog id="dlg"></dialog>
 <script src="snapshot.js"></script>
-<script src="core.js"></script>
+<script src="core.js?v=my25iz30"></script>
 <script>
 'use strict';
 Cube.store.init(window.CUBE_SNAPSHOT); Cube.imageFallback();
@@ -764,7 +764,9 @@ function go(v){if(v!==V()){$('#toasts').replaceChildren();closeDrawer();page.scr
 let wide0=innerWidth>=1000;addEventListener('resize',()=>{const w=innerWidth>=1000;if(w!==wide0){wide0=w;refresh()}});
 if(!['cube','metrics','compare','tag','commands','sync'].includes(prefs.view))prefs.view='cube';
 refresh();
-const pollInbox=()=>{if(document.hidden||inbox||inboxText)return;Cube.checkInbox().then(x=>{if(x&&!inbox&&!inboxText){inbox=x;drawStrips()}})};pollInbox();setInterval(pollInbox,60000);document.addEventListener('visibilitychange',pollInbox);
+const pollInbox=()=>{if(document.hidden||inbox||inboxText)return;Cube.checkInbox().then(x=>{if(x&&!inbox&&!inboxText){inbox=x;drawStrips()}})};pollInbox();setInterval(pollInbox,60000);
+/* Pick up changes made on Cube Cobra (such as your own CSV upload) on load and on coming back to this tab. */
+let lastAuto=0;const autoSync=async()=>{if(document.hidden||syncBusy||Date.now()-lastAuto<15000)return;lastAuto=Date.now();try{const r=await st.autoSync();if(!r)return;prune();refresh();toast(r.kept?`Read the new version from Cube Cobra. ${P(r.kept,'change')} still to upload.`:'Read the new version from Cube Cobra. Everything is uploaded.')}catch(e){/* offline: the Check button explains */}};autoSync();document.addEventListener('visibilitychange',autoSync);document.addEventListener('visibilitychange',pollInbox);
 </script>
 </body>
 </html>

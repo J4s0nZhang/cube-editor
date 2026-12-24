@@ -425,17 +425,23 @@ const store = {
   /* Another tab or device saved a newer copy. */
   replaceState(x) { S = x; S.tagDefs = S.tagDefs || {}; S.appliedInbox = S.appliedInbox || []; past = []; future = []; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* db holds it */ } subs.slice().forEach(f => f('load')); },
   /* Read the live cube. Local edits are kept: they are replayed on top of the fresh copy. */
+  /* Cheap version check; reads the whole cube only when Cube Cobra has a newer one. Resolves null when there is nothing new. */
+  async autoSync() { if (IO) return null; const j = await getJson('https://cubecobra.com/cube/api/cubeJSON/' + encodeURIComponent(S.cubeId) + '?metadataOnly=true'); return j && j.version > S.version ? store.sync() : null; },
   async sync(link) { const r = await fetchCube(link || S.cubeId); return store.mergeRemote(r); },
   mergeRemote(remote) {
     const d = S.base ? store.diff() : { total: 0 }, hadVersion = S.version, defs = S.tagDefs, inbox = S.appliedInbox;
     if (remote.id !== S.cubeId || !d.total) { const same = remote.id === S.cubeId; load(remote); if (same) { S.tagDefs = { ...defs, ...S.tagDefs }; for (const t in defs) S.tagDefs[t] = defs[t]; S.appliedInbox = inbox; } past = []; future = []; emit('sync'); return { changed: remote.version !== hadVersion, kept: 0 }; }
+    const count = (o, b, oid) => (o[b] || []).filter(c => c.oid === oid).length, before = S.base;
     load(remote); S.tagDefs = { ...S.tagDefs, ...defs }; S.appliedInbox = inbox;
     const used = new Set(), pick = (id, b) => { const c = (S.boards[b] || []).find(x => x.id === id && !used.has(x.uid)); if (c) used.add(c.uid); return c; };
     // anything already done on Cube Cobra (e.g. your own upload) is skipped
     d.removed.forEach(x => { const c = pick(x.card.id, x.board); if (c && !d.added.some(y => y.card.id === c.id && y.board === x.board)) R.remove([c.uid]); });
     d.moved.forEach(x => { const c = pick(x.card.id, x.from); if (c) R.move([c.uid], x.to); });
     used.clear();
-    d.added.forEach(x => { const c = pick(x.card.id, x.board); if (!c) { const [u] = R.add([x.card], x.board); used.add(u); } else x.card.tags.forEach(t => R.tag([c.uid], t)); });
+    d.added.forEach(x => { let c = pick(x.card.id, x.board);
+      // uploaded, then switched to another printing on Cube Cobra: still the same card, so do not add it twice
+      if (!c && count(S.base, x.board, x.card.oid) > count(before, x.board, x.card.oid)) { c = S.boards[x.board].find(y => y.oid === x.card.oid && !used.has(y.uid)); if (c) used.add(c.uid); }
+      if (!c) { const [u] = R.add([x.card], x.board); used.add(u); } else x.card.tags.forEach(t => R.tag([c.uid], t)); });
     used.clear();
     d.retagged.forEach(x => { const c = pick(x.card.id, x.board); if (!c) return; x.added.forEach(t => R.tag([c.uid], t)); x.removed.forEach(t => R.untag([c.uid], t)); });
     used.clear();
