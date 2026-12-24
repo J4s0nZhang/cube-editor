@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JSON cube editor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;
+ --bg:#18191b;--panel:#212225;--raise:#2c2d31;--hi:#393b40;--line:#36383d;--ink:#ebeae6;--dim:#acaeb3;
+ --ac:#74cbc4;--acink:#0f2221;--bad:#f0907e;--badbg:#472a26;
+ --W:#efe3b4;--U:#4a9df0;--B:#a2709e;--R:#e0573f;--G:#63c088;--M:#cc9210;--C:#a4abb0;--L:#9c5f3a;
+ --cw:130px;--strip:20px;--ui:"IBM Plex Sans",Inter,"Segoe UI",system-ui,sans-serif;--hd:"Alegreya Sans","Gill Sans","Trebuchet MS",Candara,sans-serif}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:400 14px/1.45 var(--ui);font-variant-numeric:tabular-nums;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{font-family:var(--hd);font-weight:800;margin:0;line-height:1.15}
+p{margin:0;text-wrap:pretty}
+a{color:var(--ac)}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.b{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 11px;border:1px solid transparent;border-radius:6px;background:var(--raise);cursor:pointer;white-space:nowrap;font-weight:500;text-decoration:none;color:var(--ink)}
+.b:hover:not(:disabled){background:var(--hi)}
+.b:disabled{opacity:.42;cursor:default}
+.b.pri{background:var(--ac);color:var(--acink);font-weight:600}.b.pri:hover:not(:disabled){background:#92ddd7}
+.b.sq{width:30px;padding:0}
+.b.q{background:none}.b.q:hover:not(:disabled){background:var(--raise)}
+.b.del:hover:not(:disabled){background:var(--badbg);color:#ffc9bf}
+.in{height:30px;padding:0 9px;border:1px solid var(--line);border-radius:6px;background:#141517;min-width:0}
+.in::placeholder,textarea::placeholder{color:#92959b;opacity:1}
+select.in{padding-right:4px;cursor:pointer}
+.dim{color:var(--dim)}.sm{font-size:13px}
+#app{height:100%;display:flex;flex-direction:column}
+
+/* top bar */
+#top{display:flex;align-items:center;gap:14px;height:48px;padding:0 12px;background:var(--panel);border-bottom:1px solid #101113;flex:none;position:relative;z-index:30}
+#top h1{font-size:21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+#tabs{display:flex;gap:2px;align-self:stretch}
+#tabs button{border:0;background:none;padding:2px 11px 0;cursor:pointer;color:var(--dim);font-weight:500;border-bottom:2px solid transparent;white-space:nowrap}
+#tabs button:hover{color:var(--ink)}
+[data-view][aria-current=page]{color:var(--ink)!important;border-bottom-color:var(--ac)!important}
+#sync-state[aria-current=page]{border-color:var(--ac)}
+.srch{flex:1;max-width:460px;margin-left:auto;position:relative;display:flex}
+#search{width:100%;padding:0 34px 0 32px}
+.srch>svg{position:absolute;left:9px;top:7px;color:var(--dim);pointer-events:none}
+#search-help{position:absolute;right:1px;top:1px;height:28px;width:28px;color:var(--dim)}
+.grp{display:flex;gap:2px}
+.dot{width:8px;height:8px;border-radius:50%;background:#7f8288;flex:none}.dirty .dot{background:var(--ac)}
+
+/* strips and bars under the top bar */
+.strip{display:flex;align-items:center;gap:10px;padding:7px 12px;background:#26393a;flex:none;flex-wrap:wrap}
+.strip>span{flex:1;min-width:200px}
+.strip.warn{background:#4b3820}
+.bar{display:flex;align-items:center;gap:8px 14px;padding:6px 12px;background:var(--panel);border-bottom:1px solid #101113;flex:none;flex-wrap:wrap}
+.bar label{display:flex;align-items:center;gap:6px;color:var(--dim);font-size:13px;white-space:nowrap}
+.bar label .in{color:var(--ink);font-size:14px}
+.seg-ctl{display:flex;background:#141517;border-radius:6px;padding:2px;gap:1px}
+.seg-ctl button{border:0;background:none;height:26px;padding:0 10px;border-radius:5px;cursor:pointer;color:var(--dim);font-weight:500;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.seg-ctl button:hover{color:var(--ink)}
+.seg-ctl button[aria-pressed=true]{background:var(--hi);color:var(--ink)}
+.seg-ctl b{font-weight:600}
+.sp{flex:1}
+#add-wrap{position:relative}#add-card{width:190px}
+
+/* body */
+#body{flex:1;min-height:0;display:flex}
+#rail{width:272px;flex:none;background:var(--panel);border-right:1px solid #101113;overflow:auto;padding:12px;scrollbar-width:thin}
+#main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
+#wrap{flex:1;min-height:0;position:relative;display:flex}
+#work{flex:1;min-width:0;overflow:auto;padding:0 12px 90px;scrollbar-width:thin;scrollbar-color:#4a4c52 transparent;position:relative;user-select:none;-webkit-user-select:none;outline-offset:-2px}
+#page{flex:1;min-width:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#4a4c52 transparent}
+
+/* card */
+.card{position:relative;width:100%;aspect-ratio:488/680;border-radius:4.6%/3.3%;cursor:pointer;overflow:hidden;background:var(--raise);-webkit-user-drag:none}
+.card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;color:transparent;display:block}
+.card img.noimg{display:none}
+.tc{position:absolute;inset:0;border:3px solid #0e0f10;border-radius:inherit;background:color-mix(in srgb,var(--k) 15%,#26272a);overflow:hidden;font-size:12px;line-height:1.3;text-align:left}
+.tc>div{padding:3px 5px}
+.tc .n{display:flex;justify-content:space-between;gap:4px;background:color-mix(in srgb,var(--k) 34%,#222);font-weight:600;padding:0 5px;height:calc(var(--strip) - 3px);min-height:16px;line-height:calc(var(--strip) - 4px);white-space:nowrap}
+.tc .n span:first-child{overflow:hidden;text-overflow:ellipsis}
+.tc .x{white-space:pre-line}
+.card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none}
+.card:hover::after{box-shadow:inset 0 0 0 2px #fff9}
+.card[aria-selected=true]::after{box-shadow:inset 0 0 0 3px var(--ac);background:color-mix(in srgb,var(--ac) 26%,transparent)}
+.stack .card[aria-selected=true]{transform:translateX(5px)}
+.card:focus-visible{outline:none}.card:focus-visible::after{box-shadow:inset 0 0 0 3px #fff}
+.drag-src{opacity:.35}
+.tk{position:absolute;left:0;top:0;height:var(--strip);display:flex;z-index:1;pointer-events:none}
+.tk i{width:5px;height:100%;border-right:1px solid #0009}
+.card[aria-pressed=true]::after{box-shadow:inset 0 0 0 4px var(--tg);background:color-mix(in srgb,var(--tg) 42%,transparent)}
+.card .ck{display:none;position:absolute;right:0;top:0;width:calc(var(--strip) + 4px);height:var(--strip);min-height:18px;background:var(--tg);color:#fff;z-index:2;align-items:center;justify-content:center;border-bottom-left-radius:5px;pointer-events:none}
+.ck svg.i{width:14px;height:14px;stroke-width:3;filter:drop-shadow(0 0 1px #000)}
+[aria-pressed=true]>.ck{display:flex}
+.pips{display:inline-flex;gap:2px;flex:none;vertical-align:middle}
+.pip{min-width:17px;height:17px;border-radius:9px;padding:0 3px;font:600 12px/17px var(--ui);text-align:center;color:#141414;background:#c9cdd0}
+.pw{background:var(--W)}.pu{background:#7db9f5}.pb{background:#c39cc0}.pr{background:#f08a75}.pg{background:#7ccd9a}
+
+/* columns */
+.cols{display:flex;gap:10px;align-items:flex-start;width:max-content;min-width:100%}
+.col{width:var(--cw);flex:none;min-height:calc(100vh - 210px);border-radius:0 0 8px 8px;position:relative}
+.col.wide{width:auto}.lanes{display:flex;gap:10px}.lane{width:var(--cw);flex:none}
+.ch{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:6px;height:36px;background:var(--bg);font-weight:600;white-space:nowrap}
+.ch .nm{overflow:hidden;text-overflow:ellipsis}
+.ch .ct{color:var(--dim);font-weight:500}
+.ch .all{position:absolute;right:0;height:26px;width:26px;padding:0;background:var(--raise);opacity:0}.ch:hover .all,.col:hover .all,.sec:hover .all,.ch .all:focus-visible{opacity:1}@media(hover:none){.ch .all{opacity:1}}.dragging .ch .all{opacity:0!important}
+.sw{width:10px;height:10px;border-radius:3px;background:var(--k);flex:none}
+.sw2{display:inline-flex;border-radius:3px;overflow:hidden;flex:none}.sw2 i{width:7px;height:11px}
+.sub{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--dim);height:24px;white-space:nowrap}
+.sub+.stack{margin-bottom:12px}
+.stack .card+.card{margin-top:calc(var(--strip) - var(--cw)*1.3934)}
+.sec{position:relative}
+.dragging .col::before,.dragging .sec::before{content:"";position:absolute;inset:0;border-radius:8px;border:2px solid var(--ac);background:#74cbc424;opacity:0;will-change:opacity;pointer-events:none;z-index:6}
+.dragging .over::before{opacity:1!important}.dragging .over.no::before{border-color:var(--bad);background:#e0573f33}
+.dragging .card:hover::after{box-shadow:none}.dragging .card[aria-selected=true]:hover::after{box-shadow:inset 0 0 0 3px var(--ac)}
+.hint{border:1px dashed #55585e;border-radius:8px;color:var(--dim);padding:18px 10px;text-align:center;font-size:13px}
+.sec{margin-bottom:16px;border-radius:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--gw),1fr));gap:8px}
+.grid .tc .n{height:auto}
+.listcols{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 22px;align-items:start}
+.row{display:flex;align-items:center;gap:7px;height:25px;padding:0 6px;border-radius:4px;cursor:pointer;break-inside:avoid;position:relative}
+.row:hover{background:var(--raise)}
+.row .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.row[aria-selected=true]{background:#2d5552;box-shadow:inset 3px 0 0 var(--ac)}
+.row[aria-pressed=true]{background:color-mix(in srgb,var(--tg) 40%,var(--bg));box-shadow:inset 4px 0 0 var(--tg)}
+.row .tk{position:static;height:14px}.row .ck{display:none}.row[aria-pressed=true] .ck{display:flex}
+.empty{max-width:440px;margin:12vh auto;text-align:center;color:var(--dim)}
+.empty h2{color:var(--ink);font-size:24px;margin-bottom:8px}.empty .b{margin-top:14px}
+
+/* tray */
+#tray{flex:none;background:var(--panel);border-top:1px solid #101113;display:flex;flex-direction:column;z-index:6}
+#tray-h{display:flex;height:42px;}
+.dragging #tray-h{height:78px}
+#tray-t{flex:1;display:flex;align-items:center;gap:8px;padding:0 12px;min-width:0}
+#tray-toggle{padding:0 8px 0 4px}
+#tray-rm{display:flex;align-items:center;gap:8px;padding:0 18px;color:var(--dim);border-left:1px solid var(--line);white-space:nowrap}
+.dragging #tray-rm{color:var(--ink);min-width:260px;justify-content:center;background:var(--badbg)}
+.dragging #tray-t:not(.over){background:var(--raise)}
+#tray-rm.over{box-shadow:inset 0 0 0 2px var(--bad)}#tray-t.over{box-shadow:inset 0 0 0 2px var(--ac)}
+#tray-c.over{box-shadow:inset 0 0 0 2px var(--ac)}
+#tray-c{display:flex;gap:6px;overflow-x:auto;padding:2px 12px 12px;height:176px;scrollbar-width:thin;user-select:none;--strip:18px}
+#tray-c .card{width:114px;flex:none;height:159px}
+#chev{transition:transform .15s}.open #chev{transform:rotate(180deg)}
+
+/* floating */
+#selbar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:4px;align-items:center;background:#33353a;border:1px solid #4d5057;border-radius:9px;padding:6px 6px 6px 14px;box-shadow:0 8px 28px #000a;z-index:20;max-width:calc(100% - 16px);overflow-x:auto;scrollbar-width:none}
+#selbar .b{background:none}#selbar .b:hover{background:#45484e}#selbar b{white-space:nowrap;margin-right:8px}
+#selbar .b.pri{background:var(--ac)}
+#ghost{position:fixed;left:0;top:0;z-index:100;pointer-events:none;width:120px;height:167px;will-change:transform}
+#ghost .card{position:absolute;width:120px;box-shadow:0 6px 18px #000b;--strip:18px}
+#ghost b{position:absolute;right:-12px;top:-12px;min-width:30px;height:30px;padding:0 7px;border-radius:15px;background:var(--ac);color:var(--acink);display:flex;align-items:center;justify-content:center;font-size:15px}
+#box{position:absolute;border:1px solid var(--ac);background:#74cbc42b;z-index:15;pointer-events:none}
+#toasts{position:absolute;left:50%;bottom:70px;transform:translateX(-50%);z-index:120;display:flex;flex-direction:column;gap:8px;align-items:center;width:max-content;max-width:calc(100% - 24px);pointer-events:none}.dragging #selbar,.dragging #toasts{display:none}
+.toast{display:flex;gap:12px;align-items:center;background:#eeece6;color:#1c1d1f;border-radius:8px;padding:8px 14px;box-shadow:0 6px 24px #000a;font-weight:500;pointer-events:auto}
+.toast.err{background:#ffd9d0;color:#4a150b}
+.toast button{border:0;background:none;font-weight:600;text-decoration:underline;cursor:pointer;padding:2px 4px;white-space:nowrap}
+#float{position:fixed;z-index:60;width:250px;pointer-events:none;filter:drop-shadow(0 8px 24px #000c)}
+.menu{position:fixed;z-index:130;background:#2f3135;border:1px solid #4d5057;border-radius:8px;box-shadow:0 10px 32px #000b;padding:6px;min-width:190px;max-width:min(400px,calc(100vw - 16px));max-height:min(440px,80vh);overflow:auto}
+.menu>.mi{display:flex;align-items:center;gap:9px;width:100%;height:32px;padding:0 9px;border:0;border-radius:5px;background:none;cursor:pointer;text-align:left}
+.menu>.mi:hover,.menu>.mi[aria-selected=true]{background:#45484e}
+.menu form{display:flex;gap:6px;padding:4px}
+.menu .help{padding:8px 8px 4px;font-size:13px}.help table{border-spacing:0}.help td{padding:3px 0;vertical-align:top}.help td:first-child{padding-right:14px;white-space:nowrap}
+code{font:500 13px/1.4 ui-monospace,Consolas,monospace;background:#141517;border-radius:4px;padding:1px 5px}
+#tip{position:fixed;z-index:140;background:#eeece6;color:#1c1d1f;border-radius:6px;padding:5px 9px;font-size:13px;pointer-events:none;max-width:260px;box-shadow:0 4px 16px #0009}
+dialog{background:var(--panel);color:var(--ink);border:1px solid #4a4d53;border-radius:12px;padding:0;max-width:min(860px,calc(100vw - 24px));max-height:calc(100vh - 32px);box-shadow:0 20px 70px #000c}
+dialog::backdrop{background:#0b0c0dc4}
+.dlg{padding:22px;position:relative}
+.dlg h2{font-size:24px;margin-bottom:10px;padding-right:34px}
+.dlg .x{position:absolute;right:12px;top:12px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+
+/* facts */
+.big{border-radius:12px;--strip:26px}
+.big .tc{font-size:14px}.big .tc .n{font-size:14px}
+.facts h2{font-size:21px;margin:12px 0 2px}
+.facts .ln{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.facts .tx{white-space:pre-line;margin:8px 0;font-size:13.5px}
+.facts dl{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:8px 0;font-size:13px}.facts dt{color:var(--dim)}.facts dd{margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:5px;background:var(--raise);padding:2px 4px 2px 8px;font-size:13px;min-height:26px;max-width:100%}
+.chip .sw{--k:var(--t)}.chip.p{padding-right:8px}
+.chip button{border:0;background:none;width:20px;height:20px;padding:0;display:grid;place-items:center;cursor:pointer;border-radius:4px;color:var(--dim)}
+.chip button:hover{background:var(--hi);color:var(--ink)}.chip svg.i{width:12px;height:12px}
+.lab{font-size:13px;color:var(--dim);margin-top:10px}
+.det{display:grid;grid-template-columns:330px minmax(0,1fr);gap:24px;width:810px;max-width:100%}
+.det .facts h2{font-size:28px;margin-top:0}.det .tx{font-size:15px}
+
+/* tag bar */
+#tags{display:flex;gap:5px;flex-wrap:wrap;max-height:104px;overflow:auto;flex:1 1 62%;padding:2px}
+.tagb{display:inline-flex;align-items:center;gap:7px;height:30px;border-radius:6px;border:1px solid var(--line);background:none;padding:0 11px;cursor:pointer;font-weight:500}
+.tagb:hover{background:var(--raise)}.tagb[aria-pressed=true]{background:color-mix(in srgb,var(--k) 38%,#212225);border-color:var(--k)}
+.tagb span{color:var(--dim)}.tagb[aria-pressed=true] span{color:var(--ink)}
+.cur{font-weight:600;display:flex;align-items:center;gap:7px}
+
+/* metrics */
+.mx{display:grid;grid-template-columns:272px minmax(0,1fr);min-height:100%}
+.mnav{position:sticky;top:0;align-self:start;padding:14px 10px;display:flex;flex-direction:column;gap:2px;height:100%;background:var(--panel);border-right:1px solid #101113}
+.mnav div{position:sticky;top:14px;display:flex;flex-direction:column;gap:2px}
+.mnav button{border:0;background:none;text-align:left;padding:9px 11px;border-radius:7px;cursor:pointer;display:block}
+.mnav button:hover{background:var(--raise)}
+.mnav b{display:block;font-weight:600}.mnav span{color:var(--dim);font-size:13px}
+.msec{padding:26px 34px 34px;border-bottom:1px solid var(--line);max-width:1500px;scroll-margin-top:0}
+.msec>h2{font-size:28px}.msec>p{max-width:75ch;margin:4px 0 20px;color:var(--dim)}
+.stats{display:flex;flex-wrap:wrap;gap:12px 34px;margin-bottom:22px}
+.stat{border:0;background:none;padding:0;text-align:left;font-size:13px;color:var(--dim)}
+.stat b{display:block;font:800 32px/1.1 var(--hd);color:var(--ink);font-variant-numeric:lining-nums}
+button.stat{cursor:pointer}button.stat:hover b{color:var(--ac)}button.stat span{text-decoration:underline;text-decoration-color:#6b6e74;text-underline-offset:3px}
+.rows{display:grid;grid-template-columns:max-content minmax(90px,1fr) max-content;gap:9px 14px;align-items:center}
+.rows>.nm{display:flex;align-items:center;gap:8px}
+.rows .v b{font-weight:600}.rows .v{white-space:nowrap}
+.trk{height:22px;position:relative;display:flex;gap:2px}
+.trk .ol{position:absolute;inset:0 auto 0 0;border:1px dashed #8b8e94;border-radius:0 4px 4px 0;pointer-events:none}
+.s{border:0;padding:0;height:100%;cursor:pointer;min-width:0;background:var(--k);display:block;flex:none}
+.s:last-of-type{border-radius:0 4px 4px 0}.s.t{background:color-mix(in srgb,var(--k) 48%,var(--bg))}
+.s:hover{filter:brightness(1.2)}.s:disabled{cursor:default}
+.mark{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.leg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--dim);margin:0 0 14px}.leg span{display:flex;align-items:center;gap:7px}
+.leg i{width:14px;height:11px;border-radius:3px;background:var(--k)}.leg i.t{background:color-mix(in srgb,var(--k) 48%,var(--bg))}.leg i.o{background:none;border:1px dashed #a0a3a8}
+.vc{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;height:var(--vh,140px);margin-top:8px;border-bottom:1px solid #5a5d63}
+.vc>div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;min-width:0}
+.vc .s{width:100%;max-width:56px;height:auto;border-radius:0!important}.vc .s.top{border-radius:4px 4px 0 0!important}
+.vc em{font-style:normal;font-size:12.5px}
+.vx{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;text-align:center;color:var(--dim);font-size:12.5px;padding-top:3px}
+.curves{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:26px 30px}
+.curves h3,.two h3{font-size:18px;display:flex;align-items:center;gap:8px;margin-bottom:2px}
+.curves .vc,.curves .vx{gap:4px}.curves .first{grid-column:1/-1;--vh:200px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:30px 48px}
+.two h3{margin-bottom:12px}
+.bfly{display:grid;grid-template-columns:minmax(120px,max-content) minmax(70px,1fr) minmax(70px,1fr) minmax(0,340px);gap:10px 0;align-items:center}
+.bfly>*{min-width:0}.bfly .nm{font-weight:600;padding-right:16px}.bfly .nm small{display:block;font:400 13px/1.3 var(--ui);color:var(--dim)}
+.bfly .l,.bfly .r{display:flex;align-items:center;gap:8px;height:22px}.bfly .l{flex-direction:row-reverse;border-right:1px solid #6b6e74}
+.bfly .l .s{border-radius:4px 0 0 4px}.bfly .nt{padding-left:14px;font-size:13px;color:var(--dim)}
+.bfly .hd{font-size:13px;color:var(--dim)}.bfly .hd.l{height:auto;border:0;padding-right:8px}.bfly .hd.r{height:auto;padding-left:8px}
+.note{background:var(--panel);border-radius:8px;padding:10px 14px;margin:0 0 20px;font-size:13.5px;max-width:85ch}
+#drawer{position:absolute;right:0;top:0;bottom:0;width:372px;max-width:100%;background:var(--panel);border-left:1px solid #0e0f10;box-shadow:-10px 0 30px #0007;z-index:25;display:flex;flex-direction:column;--gw:104px;--strip:18px}
+#drawer header{display:flex;gap:8px;align-items:flex-start;padding:14px 12px 10px 16px}#drawer h2{font-size:20px;flex:1}
+#drawer .scr{overflow:auto;padding:0 16px 16px;flex:1;min-height:0}
+
+/* compare */
+.cmpm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.cmpm .msec{border:0;padding:22px 26px}.cmpm .msec+.msec{border-left:1px solid var(--line)}
+.cmpm .curves{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.cmpm h2 small{display:block;font:400 13px/1.4 var(--ui);color:var(--dim)}
+.cmpm .bfly{grid-template-columns:max-content 1fr 1fr}.cmpm .nt{display:none}
+.err{color:var(--bad)}
+.spin{width:14px;height:14px;border:2px solid #0005;border-top-color:currentColor;border-radius:50%;animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(1turn)}}
+
+/* commands and sync */
+.doc{max-width:1240px;margin:0 auto;padding:26px 28px 60px}
+.doc h2{font-size:28px}.doc h3{font-size:20px;margin:0 0 8px}.doc .lead{color:var(--dim);margin:4px 0 18px;max-width:75ch}
+.cmd{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px}
+textarea{width:100%;height:330px;background:#141517;border:1px solid var(--line);border-radius:8px;padding:12px;font:400 14px/1.55 ui-monospace,Consolas,monospace;resize:vertical}
+.op{border-bottom:1px solid var(--line);padding:9px 0}.op b{font-weight:600}.op p{font-size:13px;color:var(--dim)}
+.op .miss{color:var(--bad)}.op .miss button,.lk{border:0;background:none;padding:0;color:var(--ac);text-decoration:underline;cursor:pointer}
+pre{background:#141517;border-radius:8px;padding:12px;font:400 13px/1.6 ui-monospace,Consolas,monospace;overflow:auto;margin:8px 0 0}
+details summary{cursor:pointer;font-weight:500}
+.syn{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,430px);gap:40px;align-items:start}
+.ditem{display:flex;gap:10px;align-items:center;min-height:52px;border-bottom:1px solid var(--line)}
+.ditem .card{width:34px;flex:none;--strip:14px}.ditem .tc{display:none}.ditem small{display:block;color:var(--dim);font-size:13px}
+.dgrp{margin-bottom:22px}.dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:0 24px}
+.steps{margin:0;padding:0;list-style:none;counter-reset:s}.steps li{counter-increment:s;position:relative;padding:0 0 18px 40px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:-2px;width:26px;height:26px;border-radius:50%;background:var(--hi);font-weight:600;display:grid;place-items:center}
+.steps .b{margin-top:7px}.steps p+.b{margin-right:6px}
+.box{background:var(--panel);border-radius:10px;padding:18px 20px;margin-bottom:18px}
+
+@media (max-width:1240px){.cmpm .rows .v .dim{display:none}#top{gap:8px}#top h1{max-width:130px}#tabs button{padding:2px 8px 0}}
+@media (max-width:999px){
+ #rail{display:none}#top{height:auto;flex-wrap:wrap;padding:7px 10px 0;gap:4px 8px}
+ #top h1{order:0;flex:1;max-width:none}#top .grp{order:1}#sync-state{order:2}#tabs{order:4;width:100%;overflow-x:auto;scrollbar-width:none;height:38px}.srch{order:3;flex:1 0 100%;max-width:none;margin:0}
+ .mx{grid-template-columns:minmax(0,1fr)}.mnav{display:none}.msec{padding:20px 16px 26px}
+ .cmd,.syn{grid-template-columns:minmax(0,1fr)}.syn{gap:26px}
+ .bfly{grid-template-columns:max-content 1fr 1fr}.bfly .nt{display:none}.doc{padding:20px 16px 60px}
+}
+@media (max-width:700px){
+ .bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:6px 10px}.bar>*{flex:none}#tagbar,#cmpbar{flex-wrap:wrap;overflow:visible}#tags{flex-wrap:nowrap;flex:0 0 100%}#tags>*{flex:none}
+ #tagbar .sp,#cmpbar .sp{display:none}#compare-link{flex:1 1 150px!important;width:0!important}#groups{width:100%;overflow-x:auto}
+ #sync-state .lbl2{display:none}.det{grid-template-columns:minmax(0,1fr);width:auto}.det .big{max-width:250px;margin:auto}
+ .rows{gap:9px 8px}.rows .v .dim{display:none}.stats{gap:12px 22px}.stat b{font-size:26px}.two{grid-template-columns:minmax(0,1fr)}
+ .cmpm{grid-template-columns:minmax(0,1fr)}.cmpm .msec+.msec{border-left:0;border-top:1px solid var(--line)}
+ #tray-rm span{display:none}.dragging #tray-rm{min-width:90px}
+ .bfly .nm{max-width:118px;padding-right:8px}
+}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+ <header id="top">
+  <h1 id="cname"></h1>
+  <nav id="tabs" aria-label="Views">
+   <button data-view="cube">Cube</button><button data-view="metrics">Metrics</button><button data-view="compare">Compare</button><button data-view="tag">Tag cards</button><button data-view="commands">Commands</button>
+  </nav>
+  <div class="srch" id="srch"><input class="in" id="search" type="text" placeholder="Search cards" aria-label="Search cards" autocomplete="off" spellcheck="false"><button class="b q sq" id="search-help" aria-label="Search help" title="Search help"></button></div>
+  <div class="grp"><button class="b q sq" id="undo" aria-label="Undo"></button><button class="b q sq" id="redo" aria-label="Redo"></button></div>
+  <button class="b" id="sync-state" data-view="sync"><i class="dot"></i><span id="sync-txt"></span></button>
+ </header>
+ <div id="strips"></div>
+ <div class="bar" id="tagbar" hidden></div>
+ <div class="bar" id="cmpbar" hidden></div>
+ <div class="bar" id="tools">
+  <div class="seg-ctl" id="viewsw" role="group" aria-label="Layout"><button data-lay="stacks">Stacks</button><button data-lay="grid">Images</button><button data-lay="list">List</button></div>
+  <label>Group by <select class="in" id="group-by"></select></label>
+  <label id="inside-l">Inside <select class="in" id="inside"><option value="cnc">Creatures / other</option><option value="cmc">Mana value</option><option value="type">Type</option><option value="none">One stack</option></select></label>
+  <label>Sort <select class="in" id="sort"><option value="cmc">Mana value</option><option value="name">Name</option><option value="type">Type</option><option value="elo">Elo</option><option value="price">Price</option></select></label>
+  <label id="size-l">Card size <select class="in" id="size"><option value="0">Fit screen</option><option value="112">Small</option><option value="155">Medium</option><option value="215">Large</option></select></label>
+  <label id="board-l">Board <select class="in" id="board"></select></label>
+  <button class="b q" id="selmode" aria-pressed="false">Select</button>
+  <span class="dim sm" id="count" aria-live="polite"></span><span class="sp"></span>
+  <form id="add-wrap"><input class="in" id="add-card" placeholder="Add a card by name" aria-label="Add a card by name" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-autocomplete="list"></form>
+ </div>
+ <div id="body">
+  <aside id="rail" aria-label="Card details"></aside>
+  <main id="main">
+   <div id="wrap"><div id="work" tabindex="-1"></div><div id="page" hidden tabindex="-1"></div><div id="selbar" hidden role="toolbar" aria-label="Selected cards"></div><aside id="drawer" hidden aria-label="Cards behind this number"></aside><div id="toasts" role="status" aria-live="polite"></div></div>
+   <section id="tray" aria-label="Other board"><div id="tray-h"><div id="tray-t"></div><div id="tray-rm" data-drop-remove></div></div><div id="tray-c" hidden></div></section>
+  </main>
+ </div>
+</div>
+<div id="float" hidden></div><div id="tip" hidden></div>
+<dialog id="dlg"></dialog>
+<script src="snapshot.js"></script>
+<script src="core.js"></script>
+<script>
+'use strict';
+Cube.store.init(window.CUBE_SNAPSHOT); Cube.imageFallback();
+const st=Cube.store,E=Cube.esc,$=s=>document.querySelector(s),$$=(s,r)=>[...(r||document).querySelectorAll(s)];
+const work=$('#work'),page=$('#page'),dlg=$('#dlg');
+const P=(n,w)=>n+' '+(w||'card')+(n===1?'':'s');
+const ICON={undo:'M7 4 3 8l4 4M3 8h9a5 5 0 0 1 0 10H8',redo:'M13 4l4 4-4 4M17 8H8a5 5 0 0 0 0 10h4',search:'M9 15A6 6 0 1 0 9 3a6 6 0 0 0 0 12zM17 17l-3.8-3.8',help:'M7.5 7.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.7M10 14.5v.1M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16z',x:'M5 5l10 10M15 5 5 15',trash:'M3.5 5.5h13M8 5V3h4v2M5.5 5.5l.7 11.5h7.6l.7-11.5M8.5 9v5M11.5 9v5',check:'M4 10.5l4 4 8-9',up:'M5 12.5l5-5 5 5',all:'M3 3h14v14H3zM6.5 10l2.5 2.5L13.5 8',flip:'M4 8a6.5 6.5 0 0 1 12-1M16 3v4h-4M16 12a6.5 6.5 0 0 1-12 1M4 17v-4h4',plus:'M10 4v12M4 10h12',down:'M5 7.5l5 5 5-5'};
+const ic=n=>`<svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
+$('#undo').innerHTML=ic('undo');$('#redo').innerHTML=ic('redo');$('#srch').insertAdjacentHTML('afterbegin',ic('search'));$('#search-help').innerHTML=ic('help');$('#tray-rm').innerHTML=ic('trash')+'<span>Drop here to remove from the cube</span>';
+
+/* ---------- preferences and view state ---------- */
+const PK='json-cube-editor:design-a';let prefs={view:'cube',lay:'stacks',by:'color',inside:'cnc',sort:'cmc',size:'0',board:'mainboard',tray:false,recent:[],metric:'colorShare'};
+try{Object.assign(prefs,JSON.parse(localStorage.getItem(PK))||{})}catch(e){}
+const savePrefs=()=>{try{localStorage.setItem(PK,JSON.stringify(prefs))}catch(e){}};
+let q='',sel=new Set(),csel=new Set(),anchor=null,pinned=null,shown=null,selMode=false,tag=null,tagFilter='all',inbox=null,inboxText=null,cmdText='',cmdResult='',noStore=false;
+let cmp={cubes:new Map(),cur:null,mode:'both',busy:false,err:'',link:''};
+try{localStorage.setItem(PK+':t','1');localStorage.removeItem(PK+':t')}catch(e){noStore=true}
+const V=()=>prefs.view,isCards=()=>V()==='cube'||V()==='tag'||(V()==='compare'&&cmp.cur&&cmp.mode!=='metrics');
+const curSel=()=>V()==='compare'?csel:sel;
+const railOn=()=>getComputedStyle($('#rail')).display!=='none';
+if(!st.boards()[prefs.board])prefs.board='mainboard';
+
+/* ---------- undo, with two-part edits undone together ---------- */
+let pairs=new Set(),hold=false;
+function together(a,b){hold=true;const n0=st.history().length;a();b();hold=false;const n=st.history().length;if(n===n0+2)pairs.add(n);refresh()}
+function undo(){const n=st.history().length,two=pairs.has(n);const l=st.undo();if(two)st.undo();if(l){prune();toast('Undid: '+l)}}
+function redo(){const two=pairs.has(st.history().length+2);const l=st.redo();if(two)st.redo();if(l){prune();toast('Redid: '+l)}}
+st.subscribe(w=>{if(w==='edit'){const n=st.history().length;pairs.forEach(x=>x>=n&&pairs.delete(x))}if(w==='load'||w==='sync')pairs.clear();if(!hold)refresh()});
+function prune(){sel.forEach(u=>st.find(u)||sel.delete(u));if(pinned&&!pinned.foreign&&!st.find(pinned.uid))pinned=null;syncSel()}
+const PAST={File:'Filed',Tag:'Tagged',Untag:'Untagged',Move:'Moved',Remove:'Removed',Add:'Added',Create:'Created',Recolor:'Recolored',Rename:'Renamed',Delete:'Deleted',Discard:'Discarded',Bulk:'Applied bulk'};
+const label=()=>{let l=st.undoLabel().replace(/^Tag (\d+ cards?) (.*)$/,'Tag $1 “$2”');return l.replace(/^\w+/,w=>PAST[w]||w)};
+function done(n,none){n?toast(label(),{undo:1}):toast(none||'Nothing to change.')}
+
+/* ---------- toasts, menus, dialogs, tooltip ---------- */
+function toast(t,o){o=o||{};const d=document.createElement('div');d.className='toast'+(o.err?' err':'');const s=document.createElement('span');s.textContent=t;d.append(s);
+ if(o.undo){const b=document.createElement('button');b.textContent='Undo';b.onclick=()=>{d.remove();undo()};d.append(b)}
+ const T=$('#toasts');T.replaceChildren();T.append(d);setTimeout(()=>d.remove(),o.err?7000:4500)}
+let menuEl=null,menuBtn=null;
+function closeMenu(focus){if(!menuEl)return;menuEl.remove();menuEl=null;const b=menuBtn;menuBtn=null;if(b){b.setAttribute('aria-expanded','false');if(focus&&b.isConnected)b.focus()}}
+function menu(btn,html,on){const same=menuBtn===btn;closeMenu();if(same)return null;menuBtn=btn;btn.setAttribute('aria-expanded','true');menuEl=document.createElement('div');menuEl.className='menu';menuEl.innerHTML=html;(dlg.open?dlg:document.body).append(menuEl);
+ const r=btn.getBoundingClientRect(),m=menuEl.getBoundingClientRect();menuEl.style.left=Math.max(8,Math.min(r.left,innerWidth-m.width-8))+'px';menuEl.style.top=(r.bottom+m.height+8>innerHeight&&r.top>m.height+8?r.top-m.height-6:Math.min(r.bottom+6,innerHeight-m.height-8))+'px';
+ if(on){menuEl.addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){const v=b.dataset.v;closeMenu(true);on(v)}});const f=menuEl.querySelector('form');if(f)f.onsubmit=e=>{e.preventDefault();const v=f.elements[0].value.trim();if(v){closeMenu(true);on(v)}};
+  menuEl.addEventListener('keydown',e=>{if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;e.preventDefault();const a=$$('.mi,input',menuEl),i=a.indexOf(document.activeElement);a[(i+(e.key==='ArrowDown'?1:-1)+a.length)%a.length].focus()});
+  const x=menuEl.querySelector('input,.mi');x&&x.focus()}return menuEl}
+document.addEventListener('pointerdown',e=>{if(menuEl&&!menuEl.contains(e.target)&&!(menuBtn&&menuBtn.contains(e.target)))closeMenu()},true);
+dlg.addEventListener('click',e=>{if(e.target===dlg||e.target.closest('[data-close]'))dlg.close()});
+dlg.addEventListener('close',()=>{closeMenu();dlg.innerHTML='';dlgCard=null});
+function openDlg(h){dlg.innerHTML='<div class="dlg"><button class="b q sq x" data-close aria-label="Close">'+ic('x')+'</button>'+h+'</div>';if(!dlg.open)dlg.showModal()}
+function confirmDlg(title,text,go,fn){openDlg(`<h2>${E(title)}</h2><p>${E(text)}</p><div class="acts"><button class="b pri" id="dlg-ok">${E(go)}</button><button class="b" data-close>Cancel</button></div>`);$('#dlg-ok').onclick=()=>{dlg.close();fn()}}
+const tip=$('#tip');
+document.addEventListener('pointerover',e=>{const t=e.target.closest&&e.target.closest('[data-tip]');if(!t){tip.hidden=true;return}tip.textContent=t.dataset.tip;tip.hidden=false;placeTip(e.clientX,e.clientY)});
+document.addEventListener('pointermove',e=>{if(!tip.hidden)placeTip(e.clientX,e.clientY)});
+document.addEventListener('focusin',e=>{const t=e.target.closest('[data-tip]');if(t&&t.matches(':focus-visible')){const r=t.getBoundingClientRect();tip.textContent=t.dataset.tip;tip.hidden=false;placeTip(r.left+r.width/2,r.top)}else tip.hidden=true});
+function placeTip(x,y){const r=tip.getBoundingClientRect();tip.style.left=Math.max(6,Math.min(x+12,innerWidth-r.width-6))+'px';tip.style.top=(y-r.height-10<4?y+18:y-r.height-10)+'px'}
+
+/* ---------- card elements ---------- */
+const kv=c=>'var(--'+Cube.letter(c)+')';
+const pips=c=>c.cost.length?'<span class="pips">'+c.cost.map(x=>{const s=String(x).replace(/[{}]/g,'').toLowerCase();if(s==='split')return '<span>/</span>';const k=(s.match(/[wubrg]/)||[''])[0];return `<i class="pip ${k?'p'+k:''}" style="font-style:normal">${E(s.toUpperCase().replace('-','/'))}</i>`}).join('')+'</span>':'';
+const sym=t=>E(t).replace(/\{([^{}]{1,5})\}/g,(m,x)=>{const k=(x.match(/[WUBRG]/)||[''])[0].toLowerCase();return `<i class="pip ${k?'p'+k:''}" style="font-style:normal;display:inline-block;margin:0 1px">${x}</i>`});
+const face=(c,big,back)=>`<div class="tc" style="--k:${kv(c)}"><div class="n"><span>${E(c.name)}</span>${big?pips(c):''}</div><div>${big?'':pips(c)+'<br>'}${E(c.type)}</div>${big?`<div class="x">${E(c.text)}</div>`:''}</div>`+(big&&!back&&c.imgS?`<img src="${E(c.imgS)}" alt="" data-id="${E(c.id)}" draggable="false">`:'')+`<img src="${E(back?c.back:big?c.img:hiRes?c.img:c.imgS)}" data-id="${E(c.id)}" alt="${E(c.name)}" ${big?'':'loading="lazy"'} decoding="async" draggable="false">`;
+let hiRes=false,cache=new Map(),tagCol={};
+function cardEl(c,k,mode){ // elements are reused while the card object and mode stay the same, so searching never reloads art
+ const key=mode+'|'+hiRes+'|'+k+'|'+c.uid;let el=cache.get(key);
+ if(!el||el._c!==c||el._t!==tagSig){el=document.createElement('div');const list=mode.endsWith('list');el.className=list?'row':'card';el._c=c;el._t=tagSig;el.tabIndex=-1;
+  if(mode.startsWith('compare'))el.dataset.cid=c.uid;else el.dataset.uid=c.uid;
+  el.setAttribute('role',mode.startsWith('tag')?'button':'option');
+  const tk=c.tags.length&&!mode.startsWith('compare')?'<span class="tk">'+c.tags.slice(0,5).map(t=>`<i style="background:${E(tagCol[t]||'#888')}"></i>`).join('')+'</span>':'';
+  el.setAttribute('aria-label',c.name);
+  el.innerHTML=list?`<span class="sw" style="--k:${kv(c)}"></span>${tk}<span class="nm">${E(c.name)}</span>${pips(c)}<span class="ck">${ic('check')}</span>`:face(c)+tk+`<span class="ck">${ic('check')}</span>`;cache.set(key,el)}
+ return el}
+let tagSig='';
+function mark(el){const c=el._c;if(V()==='tag'){el.removeAttribute('aria-selected');const on=!!tag&&c.tags.includes(tag);el.setAttribute('aria-pressed',on);el.style.setProperty('--tg',tagCol[tag]||'#888')}else{el.removeAttribute('aria-pressed');el.setAttribute('aria-selected',curSel().has(c.uid))}el.classList.remove('drag-src')}
+const cardOf=t=>t&&t.closest&&t.closest('#work .card,#work .row,#tray-c .card');
+const inOrder=()=>$$('#work .card,#work .row').concat($$('#tray-c .card'));
+
+/* ---------- laying out the workspace ---------- */
+const INSIDE={cnc:cs=>[['Creatures',cs.filter(Cube.isCreature)],['Other spells',cs.filter(c=>!Cube.isCreature(c)&&!Cube.isLand(c))],['Lands',cs.filter(Cube.isLand)]].filter(x=>x[1].length),
+ cmc:cs=>Cube.group(cs,'cmc').map(g=>[g.key==='Land'?'Lands':'Mana value '+g.name,g.cards]),type:cs=>Cube.group(cs,'type').map(g=>[g.name,g.cards]),none:cs=>cs.length?[['',cs]]:[],color:cs=>Cube.group(cs,'color').map(g=>[g.name,g.cards])};
+function groupsOf(cards,by){
+ if(by==='board')return Object.keys(st.boards()).map(b=>({key:b,name:Cube.BOARD_NAMES[b]||b,cards:st.cards(b).filter(Cube.compileQuery(q))}));
+ if(by==='color'){const m=new Map(Cube.group(cards,by).map(g=>[g.key,g]));return Cube.CATS.map(k=>m.get(k)||{key:k,name:k,cards:[]})}
+ return Cube.group(cards,by,by==='tag'&&V()!=='compare'?{tags:st.tags().map(t=>t.name)}:undefined).filter(g=>g.cards.length||by==='tag')}
+const L4={White:'W',Blue:'U',Black:'B',Red:'R',Green:'G',Multicolored:'M',Colorless:'C',Lands:'L'};
+const pairSw=p=>`<span class="sw2">${[...p].map(x=>`<i style="background:var(--${x})"></i>`).join('')}</span>`;
+function headSw(by,g){return by==='color'?`<i class="sw" style="--k:var(--${L4[g.key]})"></i>`:by==='tag'&&g.key?`<i class="sw" style="--k:${E(tagCol[g.key]||'#888')}"></i>`:by==='pair'&&/^[WUBRG]{2}$/.test(g.key)?pairSw(g.key):''}
+let lanes=8;
+function visible(){ // cards shown right now
+ const f=Cube.compileQuery(q);
+ if(V()==='compare'){const r=cmpRes();return (cmp.mode==='both'?r.both.map(x=>x.a):cmp.mode==='mine'?r.onlyA:r.onlyB).filter(f)}
+ let a=(prefs.by==='board'?st.all():st.cards(prefs.board)).filter(f);
+ if(V()==='tag'&&tag&&tagFilter==='has')a=a.filter(c=>c.tags.includes(tag));if(V()==='tag'&&tag&&tagFilter==='not')a=a.filter(c=>!c.tags.includes(tag));if(V()==='tag'&&tagFilter==='none')a=a.filter(c=>!c.tags.length);return a}
+function total(){if(V()==='compare'){const r=cmpRes();return cmp.mode==='both'?r.both.length:cmp.mode==='mine'?r.onlyA.length:r.onlyB.length}return (prefs.by==='board'?st.all():st.cards(prefs.board)).length}
+function drawWork(){
+ const sx=work.scrollLeft,sy=work.scrollTop,fu=document.activeElement&&document.activeElement._c&&document.activeElement._c.uid,mode0=V(),lay=prefs.lay,by=mode0==='compare'&&prefs.by==='board'?'color':prefs.by;
+ const tags=st.tags();tagCol={};tags.forEach(t=>tagCol[t.name]=t.color);tagSig=JSON.stringify(tagCol);if(cache.size>3500)cache.clear();
+ const cards=visible(),tot=total();$('#count').textContent=cards.length===tot?P(tot):cards.length+' of '+P(tot);
+ const wrap=document.createElement('div');wrap.setAttribute('role','group');
+ let gs=groupsOf(cards,by);if(by==='board'){const ids=new Set(cards.map(c=>c.uid));gs.forEach(g=>g.cards=g.cards.filter(c=>ids.has(c.uid)))}
+ gs.forEach(g=>g.cards=Cube.sort(g.cards,prefs.sort));
+ const drops=mode0!=='compare';
+ const inside=g=>{const w=by!=='color'&&(g.cards.length>110||by==='board');return {wide:w,subs:w?INSIDE.color(g.cards):by==='type'&&prefs.inside!=='cmc'||by==='cmc'&&prefs.inside==='cmc'?INSIDE.none(g.cards):by==='color'&&g.key==='Lands'&&prefs.inside!=='none'?landSubs(g.cards):INSIDE[prefs.inside](g.cards)}};
+ const laid=gs.map(inside);lanes=laid.reduce((n,x)=>n+(x.wide?Math.max(1,x.subs.length):1),0)+(by==='tag'&&drops?1:0);sizeCols();
+ const mode=mode0+lay;
+ if(!cards.length&&!(drops&&by==='tag'&&!q&&tot)){wrap.append(emptyBox(tot))}
+ else{
+ wrap.className=lay==='stacks'?'cols':lay==='list'?'listcols':'';
+ gs.forEach((g,i)=>{const col=document.createElement('section');const {wide,subs}=laid[i];col.className=lay==='stacks'?'col'+(wide?' wide':''):'sec';if(lay==='grid'&&!g.cards.length&&by!=='color'&&by!=='tag')return;
+  if(drops){col.dataset.dropBy=by;col.dataset.dropKey=g.key}
+  col.innerHTML=`<div class="ch">${headSw(by,g)}<span class="nm" title="${E(g.name)}">${E(g.name)}</span><span class="ct">${g.cards.length}</span>${mode0!=='tag'&&g.cards.length?`<button class="b q all" data-all aria-label="Select all ${E(g.name)}" title="Select all ${E(g.name)}">${ic('all')}</button>`:''}</div>`;
+  const put=(par,name,cs)=>{if(name&&lay!=='list'){const h=document.createElement('div');h.className='sub';h.innerHTML=(wide?`<i class="sw" style="--k:var(--${L4[name]})"></i>`:'')+E(name)+' <span>'+cs.length+'</span>';par.append(h)}
+   const s=document.createElement('div');s.className=lay==='stacks'?'stack':lay==='grid'?'grid':'';s.setAttribute('role',mode0==='tag'?'group':'listbox');if(mode0!=='tag')s.setAttribute('aria-multiselectable','true');s.setAttribute('aria-label',g.name+(name?', '+name:''));
+   cs.forEach(c=>{const el=cardEl(c,by==='tag'?g.key:'',mode);mark(el);s.append(el)});par.append(s)};
+  if(wide&&lay==='stacks'){const ls=document.createElement('div');ls.className='lanes';subs.forEach(([n,cs])=>{const l=document.createElement('div');l.className='lane';put(l,n,cs);ls.append(l)});col.append(ls)}
+  else if(lay==='grid')put(col,'',subs.flatMap(x=>x[1]));else if(lay==='list')put(col,'',g.cards);else subs.forEach(([n,cs])=>put(col,subs.length>1||n&&prefs.inside!=='none'&&by==='color'?n:'',cs));
+  if(!g.cards.length&&drops&&V()==='cube'&&(by==='tag'||by==='board'||by==='color')&&!q){const h=document.createElement('div');h.className='hint';h.textContent='Drag cards here';col.append(h)}
+  wrap.append(col)});
+ if(by==='tag'&&drops&&V()==='cube'){const c=document.createElement('section');c.className=lay==='stacks'?'col':'sec';c.innerHTML=`<div class="ch"></div><button class="b" id="mk-tag" style="max-width:100%">${ic('plus')}New tag</button>`;wrap.append(c)}}
+ work.replaceChildren(wrap);work.scrollLeft=sx;work.scrollTop=sy;
+ const f=fu&&inOrder().find(e=>e._c.uid===fu)||null;if(f)f.focus({preventScroll:true});else{const x=$('#work .card,#work .row');if(x)x.tabIndex=0}
+}
+function landSubs(cs){const f=cs.filter(c=>Cube.fixingColors(c).length>1),o=cs.filter(c=>Cube.fixingColors(c).length<2);return [['Fixing lands',f],['Other lands',o]].filter(x=>x[1].length)}
+function emptyBox(tot){const d=document.createElement('div');d.className='empty';const nm=Cube.BOARD_NAMES[prefs.board]||prefs.board;
+ if(q||tot)d.innerHTML=`<h2>No cards match</h2><p>${q?'Nothing here matches “'+E(q)+'”. Try fewer words, or open the search help for what you can type.':'Change the Show filter to see more cards.'}</p>${q?'<button class="b" id="clear-q">Clear search</button>':''}`;
+ else if(V()==='compare')d.innerHTML='<h2>None</h2><p>There are no cards in this group. Pick another one above.</p>';
+ else d.innerHTML=`<h2>${E(nm)} is empty</h2><p>Type a name in “Add a card by name”, or drag cards onto it from another board.</p><button class="b" id="to-main">Show the mainboard</button>`;return d}
+function sizeCols(){const pad=24,g=10,av=work.clientWidth-pad,s=+prefs.size,fit=Math.floor((av-g*(lanes-1))/lanes);const cw=s||Math.min(230,Math.max(118,fit));work.style.setProperty('--cw',cw+'px');work.style.setProperty('--strip',Math.max(18,Math.round(cw*.148))+'px');work.style.setProperty('--gw',(s||150)+'px');
+ const w=prefs.lay==='grid'?(s||160):cw,h=w*devicePixelRatio>185;if(h!==hiRes){hiRes=h}}
+let rz;new ResizeObserver(()=>{if(work.hidden)return;const h=hiRes;sizeCols();if(h!==hiRes)drawWork()}).observe(work);
+
+/* ---------- tray ---------- */
+function drawTray(){const cube=V()==='cube';$('#tray').hidden=!cube;if(!cube)return;
+ const b=prefs.board==='maybeboard'&&prefs.by!=='board'?'mainboard':'maybeboard',can=b==='maybeboard'&&prefs.by!=='board',n=st.cards(b).length,open=can&&prefs.tray;
+ const t=$('#tray-t'),nm=Cube.BOARD_NAMES[b];$('#tray').classList.toggle('open',open);t.dataset.dropBy='board';t.dataset.dropKey=b;
+ const foc=document.activeElement&&document.activeElement.id==='tray-toggle';
+ t.innerHTML=(can?`<button class="b q" id="tray-toggle" aria-expanded="${open}"><span id="chev" style="display:flex">${ic('up')}</span>${nm} <span class="dim">${n}</span></button>`:`<b style="font-weight:600">${nm}</b> <span class="dim">${n}</span>`)+`<span class="dim sm" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${b==='mainboard'?'Drop cards here to put them in the cube':n?'Drop cards here to set them aside':'Drop cards here to set them aside without losing them'}</span>`;
+ if(foc)$('#tray-toggle')&&$('#tray-toggle').focus();
+ const c=$('#tray-c');c.hidden=!open;if(open){const sx=c.scrollLeft;c.dataset.dropBy='board';c.dataset.dropKey=b;const cs=Cube.group(Cube.sort(st.cards(b),'cmc'),'color').flatMap(g=>g.cards);c.replaceChildren(...cs.map(x=>{const e=cardEl(x,'tray','cubetray');mark(e);return e}));if(!cs.length)c.innerHTML='<div class="dim" style="margin:auto">Nothing set aside yet.</div>';c.scrollLeft=sx}else c.replaceChildren()}
+
+/* ---------- facts: shared by the rail and the details dialog ---------- */
+const ROLES=[{k:'removal',n:'Removal',f:Cube.compileQuery('is:removal')},...Cube.ARCHETYPES.flatMap(a=>['enabler','payoff'].map(r=>({k:a.id+':'+r,n:a.name+' '+r,f:Cube.compileQuery(r+':'+a.id)})))];
+const info=c=>{if(!c)return null;const f=c.foreign?null:st.find(c.uid);return {c:f?f.card:c,board:f&&f.board}};
+function factsHtml(x,big,actions){const c=x.c,mine=!!x.board,roles=ROLES.filter(r=>r.f(c));const H=`<div class="card big" style="cursor:default">${face(c,true,big==='back')}</div>`;
+ const F=`<h2>${E(c.name)}</h2><div class="ln"><span class="dim sm">${E(c.type)}</span>${pips(c)}</div>${c.back?`<button class="b" data-act="flip" style="margin-top:8px">${ic('flip')}${big==='back'?'Show front':'Show other face'}</button>`:''}
+ <div class="tx">${sym(c.text)}</div><dl><dt>Mana value</dt><dd>${c.cmc}</dd>${c.pow!=null?`<dt>Power / toughness</dt><dd>${E(c.pow)}/${E(c.tou)}</dd>`:''}<dt>Price</dt><dd>${c.usd!=null?'$'+c.usd.toFixed(2):'Unknown'}</dd><dt>Elo</dt><dd>${c.elo||'Unknown'}</dd><dt>Printing</dt><dd>${E((c.set||'').toUpperCase())} ${E(c.cn)}, ${E(c.rarity)}</dd><dt>Filed under</dt><dd>${E(c.cat)}</dd>${mine?`<dt>Board</dt><dd>${E(Cube.BOARD_NAMES[x.board]||x.board)}</dd>`:''}</dl>
+ ${c.tags.length?`<div class="chips">${c.tags.map(t=>`<span class="chip${mine&&actions?'':' p'}" style="--t:${E(tagCol[t]||'#888')}"><i class="sw"></i>${E(t)}${mine&&actions?`<button data-untag="${E(t)}" aria-label="Remove tag ${E(t)}" title="Remove tag">${ic('x')}</button>`:''}</span>`).join('')}</div>`:''}
+ ${roles.length?`<div class="lab">Counted in Metrics as</div><div class="chips">${roles.map(r=>`<span class="chip${mine&&actions?'':' p'}">${E(r.n)}${mine&&actions?`<button data-not="${E(r.k)}" aria-label="Stop counting as ${E(r.n)}" title="Wrong? Adds the tag not:${E(r.k)}">${ic('x')}</button>`:''}</span>`).join('')}</div>`:''}
+ ${!actions?'':mine?`<div class="acts"><button class="b" data-act="tag">Add tag</button><button class="b" data-act="move">${x.board==='mainboard'?'Move to maybeboard':'Move to mainboard'}</button><button class="b" data-act="cat">File under</button><button class="b del" data-act="remove">${ic('trash')}Remove</button></div>`:`<div class="acts"><button class="b pri" data-act="addm">Add to my cube</button><button class="b" data-act="addy">Add to maybeboard</button></div>`}`;
+ return [H,F]}
+let railFace='',railUid=null;
+function drawRail(c){if(!railOn())return;const r=$('#rail'),x=info(c||pinned||shown);
+ if(!x||(!x.board&&!x.c.foreign)){const m=st.cards();r.innerHTML=`<div class="big card" style="cursor:default;background:none;border:1px dashed #55585e;display:grid;place-items:center;text-align:center;padding:24px" ><span class="dim">Point at a card to see it here</span></div><div class="facts"><h2>${E(st.state.name)}</h2><p class="dim sm">by ${E(st.state.owner||'you')}</p><dl><dt>Mainboard</dt><dd>${P(m.length)}</dd><dt>Maybeboard</dt><dd>${P(st.cards('maybeboard').length)}</dd><dt>Tags</dt><dd>${st.tags().length}</dd></dl><p class="lab">Click a card to select it and keep it here. Double-click opens it large. Drag from empty space, or hold Shift and drag, to select a box of cards.</p></div>`;return}
+ if(railUid!==x.c.uid){railFace='';railUid=x.c.uid}const [h,f]=factsHtml(x,railFace,true);r.innerHTML=h+'<div class="facts">'+f+'</div>';shown=x.c}
+let dlgCard=null,dlgFace='';
+function details(c){dlgCard=c;dlgFace='';drawDet()}
+function drawDet(){const x=info(dlgCard);if(!x||(!x.board&&!x.c.foreign)){dlg.close();return}const [h,f]=factsHtml(x,dlgFace,true);const a=dlg.open&&document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.act:null;openDlg(`<div class="det"><div>${h}</div><div class="facts">${f}</div></div>`);if(a){const b=dlg.querySelector(`[data-act="${a}"]`);b&&b.focus()}}
+const catMenu=()=>Cube.CATS.map(k=>`<button class="mi" data-v="${k}"><i class="sw" style="--k:var(--${L4[k]})"></i>${k}</button>`).join('');
+const tagMenu=(have)=>`<form><input class="in" placeholder="New tag" aria-label="New tag" style="width:130px"><button class="b pri">Add</button></form>`+st.tags().filter(t=>!have||!have.includes(t.name)).map(t=>`<button class="mi" data-v="${E(t.name)}"><i class="sw" style="--k:${E(t.color)}"></i>${E(t.name)}</button>`).join('');
+function addForeign(cs,b){if(!cs.length)return;const ids=st.add(cs.map(c=>({...c,foreign:undefined,tags:[]})),b);csel.clear();toast(label()+' to '+(b==='maybeboard'?'maybeboard':'your cube'),{undo:1});refresh();return ids}
+function factClick(e,inDlg){const b=e.target.closest('button');if(!b||b.dataset.close!=null)return;const x=info(inDlg?dlgCard:railUid&&shown);if(!x)return;const c=x.c,u=[c.uid];
+ if(b.dataset.untag!=null)return done(st.untag(u,b.dataset.untag));
+ if(b.dataset.not){const pos=c.tags.find(t=>t.toLowerCase()===b.dataset.not);if(pos)return done(st.untag(u,pos));return done(st.tag(u,'not:'+b.dataset.not))}
+ const a=b.dataset.act;if(a==='flip'){if(inDlg){dlgFace=dlgFace?'':'back';drawDet()}else{railFace=railFace?'':'back';drawRail(c)}}
+ else if(a==='tag')menu(b,tagMenu(c.tags),t=>done(st.tag(u,t)));else if(a==='cat')menu(b,catMenu(),k=>done(st.setCategory(u,k),'Already filed under '+k+'.'));
+ else if(a==='move')done(st.move(u,x.board==='mainboard'?'maybeboard':'mainboard'));else if(a==='remove'){if(inDlg)dlg.close();removeCards(u)}
+ else if(a==='addm'||a==='addy'){if(inDlg)dlg.close();addForeign([c],a==='addm'?'mainboard':'maybeboard')}}
+$('#rail').addEventListener('click',e=>factClick(e,false));dlg.addEventListener('click',e=>dlgCard&&factClick(e,true));
+
+/* ---------- hover ---------- */
+let hov=null,hovRaf=0;const flo=$('#float');
+$('#main').addEventListener('pointerover',e=>{if(drag||e.pointerType==='touch')return;const el=cardOf(e.target)||(e.target.closest&&e.target.closest('#drawer .card'));const c=el?el._c:null;if(c===hov)return;hov=c;cancelAnimationFrame(hovRaf);hovRaf=requestAnimationFrame(()=>{
+ if(railOn()&&isCards()){flo.hidden=true;if(hov)drawRail(hov)}
+ else if(hov&&innerWidth>=600){flo.innerHTML=`<div class="card big">${face(hov,true)}</div>`;flo.hidden=false;const r=el.getBoundingClientRect(),h=348;flo.style.left=(r.right+262<innerWidth&&!el.closest('#drawer')?r.right+10:Math.max(6,r.left-260))+'px';flo.style.top=Math.max(8,Math.min(innerHeight-h-8,r.top-40))+'px'}else flo.hidden=true})});
+$('#main').addEventListener('pointerleave',()=>{hov=null;cancelAnimationFrame(hovRaf);flo.hidden=true;if(pinned)drawRail(pinned)});
+
+/* ---------- selection ---------- */
+function syncSel(){const s=curSel();if(V()!=='tag')inOrder().forEach(e=>{const v=String(s.has(e._c.uid));if(e.getAttribute('aria-selected')!==v)e.setAttribute('aria-selected',v)});drawSelbar()}
+function drawSelbar(){const b=$('#selbar'),s=curSel(),n=isCards()&&V()!=='tag'?s.size:0;b.hidden=!n;if(!n)return;
+ if(V()==='compare'){b.innerHTML=`<b>${n} selected</b>`+(cmp.mode==='theirs'?`<button class="b pri" data-s="addm">Add to my cube</button><button class="b" data-s="addy">Add to maybeboard</button>`:`<button class="b" data-s="find">Show in my cube</button>`)+`<button class="b sq" data-s="clear" aria-label="Clear selection" title="Clear selection (Esc)">${ic('x')}</button>`;return}
+ const bs=new Set([...s].map(u=>(st.find(u)||{}).board)),onlyMain=bs.size===1&&bs.has('mainboard'),anyTag=[...s].some(u=>{const f=st.find(u);return f&&f.card.tags.length});
+ b.innerHTML=`<b>${n} selected</b>${n===1?'<button class="b" data-s="open">Details</button>':''}${bs.has('mainboard')||bs.has('basics')?'<button class="b" data-s="maybe">Move to maybeboard</button>':''}${onlyMain?'':'<button class="b" data-s="main">Move to mainboard</button>'}<button class="b" data-s="tag">Tag ${ic('down')}</button><button class="b" data-s="untag" ${anyTag?'':'disabled'}>Untag ${ic('down')}</button><button class="b" data-s="cat">File under ${ic('down')}</button><button class="b del" data-s="rm">${ic('trash')}Remove</button><button class="b sq" data-s="clear" aria-label="Clear selection" title="Clear selection (Esc)">${ic('x')}</button>`}
+function removeCards(u){const n=st.remove(u);u.forEach(x=>sel.delete(x));if(pinned&&u.includes(pinned.uid))pinned=null;prune();drawRail();done(n)}
+function moveCards(u,b){const n=st.move(u.filter(x=>(st.find(x)||{}).board!==b),b);sel.clear();syncSel();done(n,'Already there.')}
+$('#selbar').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;const u=[...curSel()],k=b.dataset.s;
+ if(k==='clear')clearSel();else if(k==='open')details(st.find(u[0]).card);else if(k==='maybe')moveCards(u,'maybeboard');else if(k==='main')moveCards(u,'mainboard');else if(k==='rm')removeCards(u);
+ else if(k==='tag')menu(b,tagMenu(),t=>done(st.tag(u,t),'They all have that tag already.'));
+ else if(k==='untag'){const ts=[...new Set(u.flatMap(x=>st.find(x).card.tags))];menu(b,ts.map(t=>`<button class="mi" data-v="${E(t)}"><i class="sw" style="--k:${E(tagCol[t])}"></i>${E(t)}</button>`).join(''),t=>done(st.untag(u,t)))}
+ else if(k==='cat')menu(b,catMenu(),c=>done(st.setCategory(u,c),'Already filed under '+c+'.'));
+ else if(k==='addm'||k==='addy')addForeign(foreignSel(),k==='addm'?'mainboard':'maybeboard');
+ else if(k==='find'){sel=new Set(u);csel.clear();q='';$('#search').value='';prefs.board='mainboard';go('cube');scrollToSel()}});
+const foreignSel=()=>cmpRes().onlyB.filter(c=>csel.has(c.uid));
+function clearSel(){curSel().clear();anchor=null;pinned=null;syncSel()}
+function scrollToSel(){const e=$('#work [aria-selected=true]');e&&e.scrollIntoView({block:'center',inline:'center'})}
+function clickCard(el,e){const c=el._c,s=curSel(),mod=e.ctrlKey||e.metaKey;
+ if(V()==='compare'&&cmp.mode==='theirs')c.foreign=true;
+ if(e.shiftKey&&anchor){const o=inOrder(),a=o.findIndex(x=>x._c.uid===anchor),b=o.indexOf(el);if(a>=0){if(!mod)s.clear();o.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>s.add(x._c.uid));return syncSel()}}
+ if(mod||selMode||e.shiftKey){s.has(c.uid)?s.delete(c.uid):s.add(c.uid)}
+ else if(!railOn())return details(c);
+ else{s.clear();s.add(c.uid)}
+ anchor=c.uid;pinned=c;drawRail(c);syncSel()}
+
+/* ---------- pointer: drag, marquee, tag painting ---------- */
+let press=null,drag=null,box=null,paint=null;
+$('#main').addEventListener('pointerdown',e=>{if(e.button!==0||!isCards())return;const el=cardOf(e.target);if(e.target.closest('button,input,select,a,.toast'))return;
+ const inWork=work.contains(e.target);if(!el&&!inWork)return;
+ if(!el){const r=work.getBoundingClientRect();if(e.clientX-r.left>work.clientWidth||e.clientY-r.top>work.clientHeight)return}
+ if(e.pointerType==='touch')return;
+ if(document.activeElement&&document.activeElement.matches('input,textarea,select'))document.activeElement.blur();
+ if(V()==='tag'){if(el){if(!tag){needTag();return}paint={on:!el._c.tags.includes(tag),u:new Set()};paintCard(el)}return}
+ press={x:e.clientX,y:e.clientY,el,shift:e.shiftKey,mod:e.ctrlKey||e.metaKey,id:e.pointerId}});
+const needTag=()=>{toast('Create or pick a tag first, then click cards.');const n=$('#new-tag');n&&n.focus()};
+function paintCard(el){if(paint.u.has(el._c.uid)||el._c.tags.includes(tag)===paint.on)return;paint.u.add(el._c.uid);inOrder().forEach(x=>x._c.uid===el._c.uid&&x.setAttribute('aria-pressed',paint.on))}
+let px=0,py=0,raf=0,lastPaint=null;
+addEventListener('pointermove',e=>{px=e.clientX;py=e.clientY;
+ if(paint){const es=e.getCoalescedEvents?e.getCoalescedEvents():[e];(es.length?es:[e]).forEach(p=>{const from=lastPaint||[p.clientX,p.clientY],n=Math.max(1,Math.ceil(Math.hypot(p.clientX-from[0],p.clientY-from[1])/9));for(let i=1;i<=n;i++){const el=cardOf(document.elementFromPoint(from[0]+(p.clientX-from[0])*i/n,from[1]+(p.clientY-from[1])*i/n));el&&paintCard(el)}lastPaint=[p.clientX,p.clientY]});return}
+ if(press&&!drag&&!box&&Math.hypot(px-press.x,py-press.y)>5){if(press.el&&!press.shift&&V()==='cube')startDrag();else if(work.contains(press.el)||!press.el)startBox()}});
+function loop(){raf=0;if(!drag&&!box)return;
+ const r=work.getBoundingClientRect(),z=54,sp=d=>Math.min(22,Math.ceil((z-d)/2.6));let dx=0,dy=0;
+ if(px>r.left-30&&px<r.right+30){if(py-r.top<z&&py>r.top-40)dy=-sp(Math.max(0,py-r.top));else if(r.bottom-py<z&&py<r.bottom+(box?60:0))dy=sp(Math.max(0,r.bottom-py))}
+ if(py>r.top&&py<r.bottom){if(px-r.left<z)dx=-sp(Math.max(0,px-r.left));else if(r.right-px<z)dx=sp(Math.max(0,r.right-px))}
+ if(drag&&drag.moved<2){dx=dy=0}
+ if(dx||dy)work.scrollBy(dx,dy);
+ if(drag){drag.moved++;drag.g.style.transform=`translate3d(${px-30}px,${py-24}px,0)`;const t=document.elementFromPoint(px,py),h=t&&t.closest('[data-drop-remove],[data-drop-by]');
+  if(h!==drag.over){drag.over&&drag.over.classList.remove('over','no');drag.over=h;if(h){h.classList.add('over');if(h.dataset.dropBy&&!canDrop(h.dataset.dropBy))h.classList.add('no')}}}
+ else{const x0=box.x,y0=box.y,x1=px-r.left+work.scrollLeft,y1=Math.max(0,py-r.top+work.scrollTop),l=Math.min(x0,x1),t=Math.min(y0,y1),R=Math.max(x0,x1),B=Math.max(y0,y1);
+  Object.assign(box.el.style,{left:l+'px',top:t+'px',width:R-l+'px',height:B-t+'px'});const s=curSel();
+  box.rs.forEach(k=>{const on=k.l<R&&k.r>l&&k.t<B&&k.b>t||box.base.has(k.u);if(on!==k.on){k.on=on;on?s.add(k.u):s.delete(k.u);k.e.setAttribute('aria-selected',on)}})}
+ raf=requestAnimationFrame(loop)}
+const canDrop=by=>['color','tag','board'].includes(by)||drag&&drag.other;
+function startDrag(){const el=press.el,c=el._c;if(!sel.has(c.uid)){sel.clear();sel.add(c.uid);anchor=c.uid;syncSel()}
+ const u=inOrder().map(x=>x._c.uid).filter((x,i,a)=>sel.has(x)&&a.indexOf(x)===i);sel.forEach(x=>u.includes(x)||u.push(x));
+ const g=document.createElement('div');g.id='ghost';const top=[c,...u.filter(x=>x!==c.uid).slice(0,3).map(x=>st.find(x).card)];
+ g.innerHTML=top.map((x,i)=>`<div class="card" style="transform:translate(${i*7}px,${i*7}px) rotate(${i*1.6}deg);z-index:${9-i}">${face(x)}</div>`).join('')+(u.length>1?`<b style="z-index:12">${u.length}</b>`:'');document.body.append(g);
+ const col=el.closest('[data-drop-by]');drag={u,g,over:null,moved:0,from:col&&col.dataset.dropBy==='tag'?col.dataset.dropKey:null,other:prefs.by!=='board'&&u.every(x=>st.find(x).board!==prefs.board)};
+ document.body.classList.add('dragging');document.body.style.cursor='grabbing';inOrder().forEach(x=>sel.has(x._c.uid)&&x.classList.add('drag-src'));flo.hidden=true;tip.hidden=true;raf=raf||requestAnimationFrame(loop)}
+function startBox(){const r=work.getBoundingClientRect(),sl=work.scrollLeft,stp=work.scrollTop,s=curSel();if(!press.mod&&!press.shift)s.clear();const el=document.createElement('div');el.id='box';work.append(el);
+ if(cmp.mode==='theirs'&&V()==='compare')visible().forEach(c=>c.foreign=true);
+ const strip=prefs.lay==='stacks'?parseFloat(getComputedStyle(work).getPropertyValue('--strip')):0;
+ box={x:press.x-r.left+sl,y:press.y-r.top+stp,el,base:new Set(s),rs:$$('.card,.row',work).map(e=>{const k=e.getBoundingClientRect(),t=k.top-r.top+stp;return {e,u:e._c.uid,l:k.left-r.left+sl,r:k.right-r.left+sl,t,b:t+(strip&&e.nextElementSibling?strip:k.height),on:s.has(e._c.uid)}})};syncSel();raf=raf||requestAnimationFrame(loop)}
+function endAll(){if(drag){drag.g.remove();drag.over&&drag.over.classList.remove('over','no');inOrder().forEach(x=>x.classList.remove('drag-src'))}if(box)box.el.remove();document.body.classList.remove('dragging');document.body.style.cursor='';drag=box=press=paint=lastPaint=null;cancelAnimationFrame(raf);raf=0}
+addEventListener('pointerup',e=>{
+ if(paint){const p=paint;endAll();if(p.u.size){const u=[...p.u];p.on?st.tag(u,tag):st.untag(u,tag);if(u.length>1)toast(label(),{undo:1})}return}
+ if(drag){const d=drag,t=document.elementFromPoint(e.clientX,e.clientY),h=t&&t.closest('[data-drop-remove],[data-drop-by]');endAll();if(h)dropOn(d,h);supp=true;setTimeout(()=>supp=false,0);return}
+ if(box){endAll();syncSel();return}
+ if(press){const p=press;press=null;if(p.el)clickCard(p.el,e);else if(!p.mod&&!p.shift&&V()!=='tag')clearSel()}});
+let supp=false;addEventListener('pointercancel',endAll);addEventListener('blur',endAll);
+work.addEventListener('scroll',()=>{flo.hidden=true},{passive:true});
+function dropOn(d,h){const u=d.u;if(h.dataset.dropRemove!=null)return removeCards(u);const by=h.dataset.dropBy,key=h.dataset.dropKey;
+ if(by==='board')return moveCards(u,key);
+ const other=u.filter(x=>st.find(x).board!==prefs.board);
+ if(other.length){const nm=Cube.BOARD_NAMES[prefs.board]||prefs.board;together(()=>st.move(other,prefs.board),()=>{if(by==='color')st.setCategory(u,key);else if(by==='tag'&&key)st.tag(u,key)});sel.clear();syncSel();return toast('Moved '+P(other.length)+' to '+nm+(by==='color'?', filed under '+key:by==='tag'&&key?', tagged '+key:''),{undo:1})}
+ const r=st.drop(u,by,key,d.from);if(!r.ok)return toast(r.reason,{err:1});done(r.n,by==='color'?'Already filed under '+key+'.':'Nothing to change there.')}
+// touch: tap opens or toggles, scrolling stays native
+$('#main').addEventListener('click',e=>{if(e.pointerType!=='touch'||supp)return;const el=cardOf(e.target);if(!el||!isCards())return;if(V()==='tag'){if(!tag)return needTag();st.toggleTag(el._c.uid,tag);return}clickCard(el,e)});
+$('#main').addEventListener('dblclick',e=>{const el=cardOf(e.target);if(el&&isCards()&&V()!=='tag'&&railOn())details(el._c)});
+work.addEventListener('click',e=>{const a=e.target.closest('[data-all]');if(a){const s=curSel(),els=$$('.card,.row',a.closest('.col,.sec')),all=els.every(x=>s.has(x._c.uid));els.forEach(x=>{if(cmp.mode==='theirs'&&V()==='compare')x._c.foreign=true;all?s.delete(x._c.uid):s.add(x._c.uid)});syncSel()}
+ if(e.target.closest('#clear-q')){q='';$('#search').value='';drawWork();$('#search').focus()}if(e.target.closest('#to-main')){prefs.board='mainboard';refresh()}
+ const mk=e.target.closest('#mk-tag');if(mk)menu(mk,'<form><input class="in" placeholder="Tag name" aria-label="Tag name"><button class="b pri">Create</button></form>',t=>st.createTag(t))});
+
+/* ---------- keyboard ---------- */
+addEventListener('keydown',e=>{const inText=e.target.matches&&e.target.matches('input,textarea,select'),k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
+ if(e.key==='Escape'){if(menuEl){e.preventDefault();closeMenu(true);return}if(drag||box||paint){const p=paint;endAll();if(p)drawWork();syncSel();return}if(dlg.open)return;if(!$('#drawer').hidden){closeDrawer();return}if(inText){e.target.blur();return}clearSel();return}
+ if(dlg.open)return;
+ if(mod&&k==='z'&&!inText){e.preventDefault();e.shiftKey?redo():undo();return}if(mod&&k==='y'&&!inText){e.preventDefault();redo();return}
+ if(inText)return;
+ if(k==='/'){e.preventDefault();$('#search').focus();$('#search').select();return}
+ if(!isCards())return;
+ if(mod&&k==='a'&&V()!=='tag'){e.preventDefault();const s=curSel();$$('#work .card,#work .row').forEach(x=>{if(cmp.mode==='theirs'&&V()==='compare')x._c.foreign=true;s.add(x._c.uid)});syncSel();return}
+ if((e.key==='Delete'||e.key==='Backspace')&&V()==='cube'&&sel.size){e.preventDefault();removeCards([...sel]);return}
+ const el=cardOf(document.activeElement);if(!el||el!==document.activeElement)return;
+ if(e.key==='Enter'||e.key===' '){e.preventDefault();if(V()==='tag')return tag?void st.toggleTag(el._c.uid,tag):needTag();if(e.key==='Enter')details(el._c);else{const s=curSel();s.has(el._c.uid)?s.delete(el._c.uid):s.add(el._c.uid);anchor=el._c.uid;syncSel()}return}
+ const o=inOrder(),i=o.indexOf(el);let to=null;if(e.key==='ArrowDown')to=o[i+1];if(e.key==='ArrowUp')to=o[i-1];
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){if(prefs.lay==='grid')to=o[i+(e.key==='ArrowRight'?1:-1)];else{const cs=$$('.col,.sec',work).filter(c=>c.querySelector('.card,.row')),ci=cs.indexOf(el.closest('.col,.sec')),n=cs[ci+(e.key==='ArrowRight'?1:-1)];if(n){const j=$$('.card,.row',cs[ci]).indexOf(el),x=$$('.card,.row',n);to=x[Math.min(j,x.length-1)]}}}
+ if(to){e.preventDefault();el.tabIndex=-1;to.tabIndex=0;to.focus();to.scrollIntoView({block:'nearest',inline:'nearest'});drawRail(to._c)}});
+
+/* ---------- toolbar ---------- */
+$('#viewsw').onclick=e=>{const b=e.target.closest('[data-lay]');if(b){prefs.lay=b.dataset.lay;work.scrollTop=0;refresh()}};
+$('#group-by').onchange=e=>{prefs.by=e.target.value;work.scrollTo(0,0);refresh()};$('#inside').onchange=e=>{prefs.inside=e.target.value;refresh()};$('#sort').onchange=e=>{prefs.sort=e.target.value;refresh()};$('#size').onchange=e=>{prefs.size=e.target.value;refresh()};
+$('#board').onchange=e=>{prefs.board=e.target.value;clearSel();work.scrollTo(0,0);refresh()};
+$('#selmode').onclick=()=>{selMode=!selMode;$('#selmode').setAttribute('aria-pressed',selMode);$('#selmode').classList.toggle('pri',selMode);$('#selmode').classList.toggle('q',!selMode);if(!selMode)clearSel()};
+$('#search').oninput=e=>{q=e.target.value.trim();if(!isCards()&&V()!=='compare'){go('cube')}else if(isCards()){drawWork();if(V()==='tag')drawTagbar()}};
+$('#search-help').onclick=e=>menu(e.currentTarget,`<div class="help"><p>Type part of a name, or combine these:</p><table>${[['t:creature','Type'],['c:u or c:ug','Color, or all of several'],['c:blue','Filed under blue'],['cmc<=2','Mana value (also pow, tou, elo, usd)'],['o:"draw a card"','Words in the rules text'],['tag:name, tag:none','Tagged, or untagged'],['is:removal','Also gold, land, creature, fixing'],['enabler:tokens','Also payoff: and any archetype'],['r:mythic  s:mh2','Rarity, set'],['-t:land','Minus means not']].map(([a,b])=>`<tr><td><code>${E(a)}</code></td><td>${E(b)}</td></tr>`).join('')}</table></div>`);
+$('#undo').onclick=undo;$('#redo').onclick=redo;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)go(b.dataset.view);if(e.target.closest('#tray-toggle')){prefs.tray=!prefs.tray;savePrefs();drawTray()}});
+/* add a card */
+{const a=$('#add-card');let list=[],at=-1,box=null,seq=0,t,busy=false;const close=()=>{box&&box.remove();box=null;at=-1;a.setAttribute('aria-expanded','false')};
+ const show=()=>{close();if(!list.length)return;box=document.createElement('div');box.className='menu';box.setAttribute('role','listbox');box.innerHTML=list.map((n,i)=>`<button type="button" class="mi" role="option" data-i="${i}">${E(n)}</button>`).join('');document.body.append(box);const r=a.getBoundingClientRect();box.style.left=Math.min(r.left,innerWidth-box.offsetWidth-8)+'px';box.style.top=r.bottom+5+'px';box.style.minWidth=r.width+'px';a.setAttribute('aria-expanded','true');box.onpointerdown=e=>e.preventDefault();box.onclick=e=>{const b=e.target.closest('[data-i]');if(b)add(list[+b.dataset.i])}};
+ a.oninput=()=>{clearTimeout(t);const s=++seq,v=a.value.trim();if(v.length<2){list=[];return close()}t=setTimeout(async()=>{try{const r=await Cube.autocomplete(v);if(s===seq){list=r.slice(0,10);show()}}catch(e){if(s===seq){list=[];close()}}},160)};
+ a.onkeydown=e=>{if(!box)return;if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();at=(at+(e.key==='ArrowDown'?1:-1)+list.length)%list.length;[...box.children].forEach((x,i)=>x.setAttribute('aria-selected',i===at))}else if(e.key==='Escape'){e.stopPropagation();close()}};
+ a.onblur=()=>setTimeout(close,120);$('#add-wrap').onsubmit=e=>{e.preventDefault();const n=at>=0?list[at]:a.value.trim();if(n)add(n)};
+ async function add(n){if(busy)return;busy=true;seq++;clearTimeout(t);close();const b=prefs.by==='board'?'mainboard':prefs.board;const had=st.all().filter(c=>Cube.norm(c.name)===Cube.norm(n)).length;a.disabled=true;
+  try{const r=await Cube.lookupCards([n]);if(!r.found.length)toast(`No card is called “${n}”. Check the spelling, or pick a name from the list.`,{err:1});else{const [u]=st.add([r.found[0]],b);a.value='';list=[];sel=new Set([u]);pinned=st.find(u).card;syncSel();drawRail();if(V()==='cube')scrollToSel();toast(`Added ${r.found[0].name} to ${Cube.BOARD_NAMES[b]||b}.`+(had?` You now have ${had+1} copies.`:''),{undo:1})}}
+  catch(e){toast('Could not add the card. '+e.message,{err:1})}busy=false;a.disabled=false;a.focus()}}
+
+/* ---------- tag view ---------- */
+function drawTagbar(){const ts=st.tags();if(tag&&!ts.some(t=>t.name===tag))tag=null;if(!tag&&ts.length)tag=ts[0].name;const b=$('#tagbar'),keep=$('#new-tag'),val=keep?keep.value:'',foc=document.activeElement===keep;const n=visible().length,cur=ts.find(t=>t.name===tag);
+ b.innerHTML=`<form id="tag-form" style="display:flex;gap:6px"><input class="in" id="new-tag" placeholder="New tag name" aria-label="New tag name" autocomplete="off" style="width:150px"><button class="b pri" id="new-tag-go">Create tag</button></form>`+
+ (cur?`<span class="cur"><i class="sw" style="--k:${E(cur.color)}"></i>Click cards, or drag across them, to tag “${E(tag)}”</span><span class="sp"></span><label>Show <select class="in" id="tag-filter"><option value="all">All cards</option><option value="has">With this tag</option><option value="not">Without this tag</option><option value="none">With no tags at all</option></select></label><button class="b" id="tag-all" ${n?'':'disabled'}>Tag all shown (${n})</button><button class="b" id="untag-all" ${n?'':'disabled'}>Untag all shown</button>`:'<span class="dim">Name a tag to start, for example “combo” or “cut next”. Then click cards to add it.</span>')+
+ (ts.length?`<div id="tags">${ts.map(t=>`<button class="tagb" data-tag="${E(t.name)}" aria-pressed="${t.name===tag}" style="--k:${E(t.color)}"><i class="sw"></i>${E(t.name)} <span>${t.count}</span></button>`).join('')}</div><div class="grp" role="group" aria-label="Picked tag"><button class="b q" id="tag-ren">Rename</button><button class="b q" id="tag-col">Color</button><button class="b q del" id="tag-del">Delete</button></div>`:'');
+ $('#new-tag').value=val;if(foc)$('#new-tag').focus();if($('#tag-filter'))$('#tag-filter').value=tagFilter;$('#tag-form').onsubmit=e=>{e.preventDefault();const i=$('#new-tag'),v=i.value;if(!v.trim())return i.focus();i.value='';i.blur();const had=st.tags().length;const nt=st.createTag(v);if(!nt)return toast('That name has no usable characters. Try letters or numbers.',{err:1});tag=nt;refresh();if(st.tags().length===had)toast('Picked the existing tag '+nt+'.')}}
+$('#tagbar').addEventListener('change',e=>{if(e.target.id==='tag-filter'){tagFilter=e.target.value;refresh()}});
+$('#tagbar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const cur=st.tags().find(t=>t.name===tag);
+ if(b.dataset.tag!=null){tag=b.dataset.tag;refresh();const x=$$('#tags button').find(y=>y.dataset.tag===tag);x&&x.focus()}
+ else if(b.id==='tag-all')done(st.tag(visible().map(c=>c.uid),tag),'They all have that tag already.');else if(b.id==='untag-all')done(st.untag(visible().map(c=>c.uid),tag),'None of these have that tag.');
+ else if(b.id==='tag-ren'){const m=menu(b,`<form><input class="in" aria-label="New name for the tag" value="${E(tag)}"><button class="b pri">Rename</button></form>`,v=>{const old=tag;if(v===old)return;tag=v.replace(/[;,"\n]/g,' ').replace(/\s+/g,' ').trim();if(!tag){tag=old;return toast('That name has no usable characters.',{err:1})}st.renameTag(old,tag);toast(label(),{undo:1})});m&&m.querySelector('input').select()}
+ else if(b.id==='tag-col')menu(b,Cube.TAG_PALETTE.map((c,i)=>`<button class="mi" data-v="${c}" ${cur.color===c?'aria-selected="true"':''}><i class="sw" style="--k:${c};width:22px;height:16px"></i>${['Red','Orange','Yellow','Green','Teal','Blue','Indigo','Pink','Brown','Gray'][i]}</button>`).join(''),c=>{st.setTagColor(tag,c)});
+ else if(b.id==='tag-del'){const t=tag,go=()=>{st.deleteTag(t);toast(label(),{undo:1})};cur.count?confirmDlg(`Delete the tag “${t}”?`,`It comes off ${P(cur.count)}. The cards stay in the cube, and you can undo this.`,'Delete tag',go):go()}});
+
+/* ---------- metrics ---------- */
+let drills=[];const dr=(title,cards,foreign)=>drills.push({title,cards,foreign})-1;
+const one=x=>(Math.round(x*10)/10).toFixed(1);
+function ctx(m,cards,o){return {m,cards,pct:!!o.pct,foreign:!!o.foreign,v:(n,d)=>o.pct?(d?n/d*100:0):n,f:(n,d)=>o.pct?one(d?n/d*100:0)+'%':String(n),max:o.max}}
+function S(X,n,d,max,k,cls,title,cards){const i=dr(title,cards,X.foreign);return n?`<button class="s ${cls||''}" style="--k:${k};width:${X.v(n,d)/max*100}%" data-d="${i}" data-tip="${E(title)}: ${X.pct?X.f(n,d)+' ('+n+')':n}" aria-label="${E(title)}: ${n}"></button>`:''}
+function stat(X,num,lab,cards,title){return cards?`<button class="stat" data-d="${dr(title||lab,cards,X.foreign)}"><b>${num}</b><span>${E(lab)}</span></button>`:`<div class="stat"><b>${num}</b>${E(lab)}</div>`}
+const val=(X,n,d,extra)=>`<span class="v"><b>${X.f(n,d)}</b>${extra||X.pct?` <span class="dim">${X.pct?n+(extra?', '+extra:''):extra}</span>`:''}</span>`;
+const swK=k=>`<i class="sw" style="--k:var(--${k})"></i>`;
+const NOTE=t=>`<p class="note">${t}</p>`;
+const M={
+ colorShare:{scale:(m,p)=>[Math.max(...m.colorShare.map(x=>Math.max(x.count,x.withGold||0)))/(p?m.n/100:1)],
+  head:m=>{const t=m.colorShare.slice(0,5).filter(x=>x.thin);return t.length?t.map(x=>x.name).join(', ')+' thin':'No color is thin'},
+  html:X=>{const m=X.m,mono=m.colorShare.slice(0,5),lo=mono.reduce((a,b)=>b.count<a.count?b:a),hi=mono.reduce((a,b)=>b.count>a.count?b:a);return `<div class="stats">${stat(X,m.n,'cards')}${stat(X,one(m.monoMean),'average per color')}${stat(X,X.f(hi.count,m.n),'most: '+hi.name,hi.cards)}${stat(X,X.f(lo.count,m.n),'fewest: '+lo.name,lo.cards)}</div>
+  <div class="leg"><span><i style="--k:#c9cacc"></i>Creatures</span><span><i class="t" style="--k:#c9cacc"></i>Noncreatures and lands</span><span><i class="o"></i>Including gold cards of that color</span></div>
+  <div class="rows">${m.colorShare.map(x=>{const cr=x.cards.filter(Cube.isCreature),nc=x.cards.filter(c=>!Cube.isCreature(c)),mx=X.max[0];return `<span class="nm">${swK(x.key)}${x.name}</span><div class="trk">${x.withGold!=null?`<i class="ol" style="width:${X.v(x.withGold,m.n)/mx*100}%"></i>`:''}${S(X,cr.length,m.n,mx,`var(--${x.key})`,'',x.name+' creatures',cr)}${S(X,nc.length,m.n,mx,`var(--${x.key})`,'t',x.key==='L'?'Lands':x.name+' noncreatures',nc)}</div>${val(X,x.count,m.n,(X.pct?'':one(x.pct)+'%')+(x.key==='L'?'':(X.pct?'':', ')+x.creatures+' creatures')+(x.withGold!=null?', '+x.withGold+' with gold':'')+(x.thin?', thin':''))}`}).join('')}</div>`}},
+ curve:{scale:(m,p)=>{const t=c=>Math.max(...c.creatures.map((x,i)=>x+c.noncreatures[i]))/(p?Math.max(1,c.total)/100:1);return [t(m.curve[0]),Math.max(...m.curve.slice(1).map(t))]},
+  head:m=>'Average '+m.curve[0].avg.toFixed(2),
+  html:X=>`<div class="leg"><span><i style="--k:#c9cacc"></i>Creatures</span><span><i class="t" style="--k:#c9cacc"></i>Noncreatures</span>${X.pct?'<span>Share of each color’s nonland cards</span>':''}</div><div class="curves">${X.m.curve.map((c,j)=>{const mx=X.max[j?1:0],k=j?`var(--${c.key})`:'#c9cacc',pool=X.cards.filter(x=>!Cube.isLand(x)&&(!j||Cube.letter(x)===c.key));
+   return `<div class="${j?'':'first'}"><h3>${j?swK(c.key):''}${c.name}</h3><p class="dim sm">${P(c.total)}, average ${c.avg.toFixed(2)}<br>Creatures ${c.avgCreature.toFixed(2)}, other ${c.avgNoncreature.toFixed(2)}</p><div class="vc">${c.creatures.map((n,i)=>{const o=c.noncreatures[i],lab=i===7?'7+':i,at=pool.filter(x=>Math.min(7,Math.max(0,Math.floor(x.cmc)))===i),bar=(n,cr,top)=>n?`<button class="s ${cr?'':'t'} ${top?'top':''}" style="--k:${k};height:${X.v(n,c.total)/mx*80}%" data-d="${dr(`${c.name}, mana value ${lab}, ${cr?'creatures':'noncreatures'}`,at.filter(x=>Cube.isCreature(x)===cr),X.foreign)}" data-tip="${c.name}, mana value ${lab}: ${P(n,cr?'creature':'noncreature')}${X.pct?' ('+X.f(n,c.total)+')':''}" aria-label="${c.name}, mana value ${lab}: ${P(n,cr?'creature':'noncreature')}"></button>`:'';return `<div>${n+o?`<em>${X.pct?Math.round(X.v(n+o,c.total)):n+o}</em>`:''}${bar(o,false,true)}${bar(n,true,!o)}</div>`}).join('')}</div><div class="vx">${[0,1,2,3,4,5,6,'7+'].map(x=>`<span>${x}</span>`).join('')}</div></div>`}).join('')}</div>`},
+ fixing:{scale:(m,p)=>[Math.max(...m.fixing.byPair.map(x=>x.count))/(p?m.n/100:1),Math.max(m.fixing.pct,m.fixing.targetPct)*1.12],
+  head:m=>m.fixing.lands+' lands, guide '+Math.round(m.fixing.target),
+  html:X=>{const f=X.m.fixing,n=X.m.n,d=f.lands-f.target;return `<div class="stats">${stat(X,X.pct?one(f.pct)+'%':f.lands,X.pct?`${f.lands} fixing lands`:'fixing lands',f.landCards,'Fixing lands')}${stat(X,one(f.perPlayer),'per player (guide 6.7)')}${stat(X,f.others,'other cards that fix',f.otherCards,'Other cards that fix')}</div>
+  <div class="two" style="grid-template-columns:minmax(0,1fr)"><div><h3>Against the guide</h3><div class="trk" style="height:30px;margin:8px 0 12px">${S({...X,v:()=>f.pct},f.lands,n,X.max[1],'#c9cacc','','Fixing lands',f.landCards)}<i class="mark" style="left:${f.targetPct/X.max[1]*100}%"></i></div><p class="sm dim">The line marks the guide: ${Math.round(f.target)} lands for ${n} cards (${one(f.targetPct)}%). This cube has ${f.lands}, ${Math.abs(d)<1.5?'right about there':Math.round(Math.abs(d))+(d>0?' more':' fewer')}.</p></div>
+  <div><h3>Lands that help each pair</h3><div class="leg"><span><i style="--k:#c9cacc"></i>Only that pair</span><span><i class="t" style="--k:#c9cacc"></i>Three or more colors</span></div>${pairRows(X,f.byPair,x=>[[x.cards.filter(c=>Cube.fixingColors(c).length===2),'only this pair',''],[x.cards.filter(c=>Cube.fixingColors(c).length>2),'three or more colors','t']])}</div></div>`}},
+ gold:{scale:(m,p)=>[Math.max(m.gold.max,m.gold.threePlus.length)/(p?m.n/100:1)],head:m=>`${m.gold.min} to ${m.gold.max} per pair`,
+  html:X=>{const g=X.m.gold,all=[...g.byPair.flatMap(x=>x.cards),...g.threePlus],lo=g.byPair.filter(x=>x.count===g.min),hi=g.byPair.filter(x=>x.count===g.max);return `<div class="stats">${stat(X,X.f(g.total,X.m.n),X.pct?g.total+' gold cards':'gold cards',all,'Gold cards')}${stat(X,one(g.avg),'average per pair')}${stat(X,g.min,'fewest: '+lo.map(x=>x.name).join(', '),lo.flatMap(x=>x.cards))}${stat(X,g.max,'most: '+hi.map(x=>x.name).join(', '),hi.flatMap(x=>x.cards))}</div>${pairRows(X,[...g.byPair,{pair:'',name:'Three or more',count:g.threePlus.length,cards:g.threePlus}],x=>[[x.cards.filter(Cube.isCreature),'creatures',''],[x.cards.filter(c=>!Cube.isCreature(c)),'noncreatures','t']],1)}`}},
+ removal:{scale:(m,p)=>{const r=m.removal;return [Math.max(...r.byCost.map(x=>x.count))/(p?Math.max(1,r.count)/100:1),Math.max(...r.hits.map(x=>x.count))/(p?Math.max(1,r.all)/100:1),p?Math.max(...r.byColor.map(x=>x.count/Math.max(1,(m.curve.find(c=>c.key===x.key)||{}).total)*100)):Math.max(...r.byColor.map(x=>x.count))]},
+  head:m=>`${m.removal.count} cards, average cost ${m.removal.avgCost.toFixed(1)}`,
+  html:X=>{const r=X.m.removal,main=r.cards.filter(x=>x.info.main),g=f=>main.filter(f).map(x=>x.card),bk=[c=>c<=1,c=>c>1&&c<=2,c=>c>2&&c<=3,c=>c>3&&c<=4,c=>c>4],cs=X.cards.filter(c=>c.ot.includes('counterspell')||!c.ot.length&&/counter target[^.]*spell/i.test(c.text)),st2=(n,l,c)=>stat(X,X.pct?X.f(n,r.count):n,l+(X.pct?` (${n})`:''),c,l);return NOTE('Removal is detected automatically from card data. If a card is wrong, tag it <code>removal</code> to count it or <code>not:removal</code> to leave it out.')+
+  `<div class="stats">${stat(X,X.pct?one(r.pct)+'%':r.count,X.pct?`of nonland cards (${r.count})`:'cards that remove creatures or planeswalkers',g(()=>1),'Creature and planeswalker removal')}${X.pct?'':stat(X,one(r.pct)+'%','of nonland cards')}${stat(X,r.avgCost.toFixed(2),'average mana value')}${stat(X,one(r.per45),'per 45-card draft pool')}</div>
+  <div class="stats">${st2(r.instant,'at instant speed',g(x=>x.info.instant))}${st2(r.sweepers,'sweepers',g(x=>x.info.sweeper))}${st2(r.restricted,'with a restriction',g(x=>x.info.restricted))}${st2(r.onBody,'on a creature',g(x=>x.info.onBody))}${st2(r.damage,'deal damage',g(x=>x.info.damage))}${stat(X,r.counterspells,'counterspells (not in the total)',cs,'Counterspells')}</div>
+  <div class="two"><div><h3>What it costs</h3><div class="vc" style="--vh:170px">${r.byCost.map((b,i)=>`<div>${b.count?`<em>${X.f(b.count,r.count)}</em><button class="s top" style="--k:#c9cacc;height:${X.v(b.count,r.count)/X.max[0]*82}%" data-d="${dr('Removal at mana value '+b.label,g(x=>bk[i](x.card.cmc)),X.foreign)}" data-tip="Mana value ${b.label}: ${P(b.count)}" aria-label="Mana value ${b.label}: ${P(b.count)}"></button>`:''}</div>`).join('')}</div><div class="vx">${r.byCost.map(b=>`<span>${b.label}</span>`).join('')}</div></div>
+  <div><h3>What it can hit</h3><div class="rows">${r.hits.map(h=>`<span class="nm">${h.type[0].toUpperCase()+h.type.slice(1)}s</span><div class="trk">${S(X,h.count,r.all,X.max[1],'#c9cacc','','Can hit '+h.type+'s',r.cards.filter(x=>x.info.hits.includes(h.type)).map(x=>x.card))}</div>${val(X,h.count,r.all)}`).join('')}</div><p class="sm dim" style="margin-top:10px">Includes ${r.all-r.count} cards that only hit artifacts, enchantments or lands.</p></div>
+  <div style="grid-column:1/-1"><h3>By color${X.pct?' <span class="dim sm" style="font:400 13px var(--ui)">share of that color’s nonland cards</span>':''}</h3><div class="rows">${r.byColor.map(c=>{const d=(X.m.curve.find(z=>z.key===c.key)||{}).total;return `<span class="nm">${swK(c.key)}${c.name}</span><div class="trk">${S(X,c.count,d,X.max[2],`var(--${c.key})`,'',c.name+' removal',g(x=>Cube.letter(x.card)===c.key))}</div>${val(X,c.count,d,c.count?'average cost '+one(c.avgCost):' ')}`}).join('')}</div></div></div>`}},
+ archetypes:{scale:(m,p)=>[Math.max(...m.archetypes.map(a=>Math.max(a.enablers.length,a.payoffs.length)))/(p?m.n/100:1)],head:m=>{const n=m.archetypes.filter(a=>a.note).length;return n?n+' look unbalanced':'All look supported'},
+  html:X=>{const n=X.m.n,mx=X.max[0];return NOTE('Roles are detected automatically from card data. To correct a card, give it a tag such as <code>reanimator:enabler</code> to count it or <code>not:reanimator:payoff</code> to leave it out.')+`<div class="bfly"><span></span><span class="hd l"><span><i class="sw" style="--k:var(--ac);display:inline-block"></i> Enablers</span></span><span class="hd r"><span><i class="sw" style="--k:#e3ddcf;display:inline-block"></i> Payoffs</span></span><span class="nt"></span>
+  ${X.m.archetypes.map(a=>{const e=a.enablers.length,p=a.payoffs.length,w=(x)=>`calc((100% - 52px) * ${X.v(x,n)/mx})`,b=(x,k,l,c)=>x?`<button class="s" style="--k:${k};width:${w(x)}" data-d="${dr(a.name+': '+l,c,X.foreign)}" data-tip="${E(l)}: ${x}" aria-label="${E(a.name+', '+l)}: ${x}"></button>`:'';return `<span class="nm">${a.name} ${a.topColors.length?pairSw(a.topColors.join('')):''}<small>${a.targets?`<button class="lk" data-d="${dr(a.name+': '+a.targetLabel,a.targets,X.foreign)}">${a.targets.length} big targets</button>`:a.both?a.both+' do both':''}</small></span><div class="l">${b(e,'var(--ac)',a.enablerLabel,a.enablers)}<span>${X.f(e,n)}</span></div><div class="r">${b(p,'#e3ddcf',a.payoffLabel,a.payoffs)}<span>${X.f(p,n)}</span></div><span class="nt">${a.note?'<span style="color:var(--ink)">'+a.note+'</span>. ':''}${E(a.enablerLabel)}; ${E(a.payoffLabel[0].toLowerCase()+a.payoffLabel.slice(1))}</span>`}).join('')}</div>`}}
+};
+function pairRows(X,ps,split,avgLine){return `<div class="rows">${ps.map(x=>`<span class="nm">${x.pair?pairSw(x.pair):'<i class="sw" style="--k:var(--M)"></i>'}${x.name}</span><div class="trk">${split(x).map(([cs,l,t])=>S(X,cs.length,X.m.n,X.max[0],'#c9cacc',t,x.name+', '+l,cs)).join('')}</div>${val(X,x.count,X.m.n)}`).join('')}</div>`+(avgLine?'<div class="leg" style="margin-top:14px"><span><i style="--k:#c9cacc"></i>Creatures</span><span><i class="t" style="--k:#c9cacc"></i>Noncreatures</span></div>':'')}
+function drawMetrics(){const cards=st.cards(),m=Cube.metrics(cards);drills=[];
+ if(!cards.length){page.innerHTML='<div class="empty"><h2>No cards to measure</h2><p>Add cards to the mainboard first.</p></div>';return}
+ page.innerHTML=`<div class="mx"><nav class="mnav" aria-label="Metrics"><div>${Cube.METRICS.map(x=>`<button data-jump="${x.id}"><b>${E(x.name)}</b><span>${E(M[x.id].head(m))}</span></button>`).join('')}</div></nav><div>${Cube.METRICS.map(x=>`<section class="msec" id="m-${x.id}" data-metric-section="${x.id}"><h2>${E(x.name)}</h2><p>${E(x.about.replace(/ Detected from card data.*/,''))}</p>${M[x.id].html(ctx(m,cards,{max:M[x.id].scale(m,false)}))}</section>`).join('')}</div></div>`}
+page.addEventListener('click',e=>{const j=e.target.closest('[data-jump]');if(j)$('#m-'+j.dataset.jump).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});const d=e.target.closest('[data-d]');if(d)openDrawer(drills[+d.dataset.d],d)});
+let drawerBack=null;
+function openDrawer(d,from){if(!d)return;drawerBack=from;const w=$('#drawer');w.innerHTML=`<header><h2>${E(d.title)} <span class="dim">${d.cards.length}</span></h2>${d.foreign||!d.cards.length?'':'<button class="b" id="dr-sel">Select in cube</button>'}<button class="b q sq" id="dr-x" aria-label="Close">${ic('x')}</button></header><div class="scr"><div class="grid"></div></div>`;const g=w.querySelector('.grid');
+ Cube.sort(d.cards,'cmc').forEach(c=>{const b=document.createElement('button');b.className='card';b.style.cssText='border:0;padding:0';b._c=d.foreign?{...c,foreign:true}:c;b.innerHTML=face(c);b.onclick=()=>details(b._c);g.append(b)});if(!d.cards.length)g.innerHTML='<p class="dim">No cards.</p>';
+ w.hidden=false;$('#dr-x').onclick=closeDrawer;const s=$('#dr-sel');if(s)s.onclick=()=>{sel=new Set(d.cards.map(c=>c.uid));q='';$('#search').value='';prefs.board='mainboard';go('cube');scrollToSel()};$('#dr-x').focus()}
+function closeDrawer(){const w=$('#drawer');if(w.hidden)return;w.hidden=true;w.innerHTML='';if(drawerBack&&drawerBack.isConnected)drawerBack.focus();drawerBack=null}
+
+/* ---------- compare ---------- */
+let cmpMemo=null;function cmpRes(){const a=st.cards(),b=cmp.cubes.get(cmp.cur);if(!b)return {both:[],onlyA:[],onlyB:[]};if(!cmpMemo||cmpMemo.a!==a||cmpMemo.b!==b)cmpMemo={a,b,r:Cube.compare(a,b.boards.mainboard)};return cmpMemo.r}
+function drawCmpbar(){const b=$('#cmpbar'),r=cmpRes(),c=cmp.cubes.get(cmp.cur),foc=document.activeElement&&document.activeElement.id,old=$('#compare-link');if(old)cmp.link=old.value;
+ b.innerHTML=`<form id="cmp-form" style="display:flex;gap:6px;flex:0 1 440px"><input class="in" id="compare-link" placeholder="Paste a Cube Cobra link or cube ID" aria-label="Cube Cobra link or cube ID" autocomplete="off" spellcheck="false" style="flex:1;width:330px"><button class="b pri" id="compare-go" ${cmp.busy?'disabled':''}>${cmp.busy?'<i class="spin"></i>Loading':'Compare'}</button></form>`+
+ (cmp.cubes.size?`<div class="seg-ctl" role="group" aria-label="Loaded cubes">${[...cmp.cubes].map(([k,x])=>`<button data-cube="${E(k)}" aria-pressed="${k===cmp.cur}">${E(x.name)}</button>`).join('')}</div>`:'')+
+ (cmp.err?`<span class="err" role="alert">${E(cmp.err)}</span>`:'')+(c?`<span class="dim sm">${one(r.pctA)}% of your cube is also in ${E(c.name)}</span><span class="sp"></span><div class="seg-ctl" id="groups" role="group" aria-label="Which cards">${[['both','In both',r.both.length],['mine','Only in mine',r.onlyA.length],['theirs','Only in theirs',r.onlyB.length],['metrics','Metrics','']].map(([k,n,x])=>`<button data-mode="${k}" aria-pressed="${cmp.mode===k}">${n} <b>${x}</b></button>`).join('')}</div><label>Metric <select class="in" id="compare-metric">${Cube.METRICS.map(x=>`<option value="${x.id}" ${x.id===prefs.metric?'selected':''}>${E(x.name)}</option>`).join('')}</select></label>${cmp.mode==='theirs'?`<button class="b" id="cmp-all">Select all shown</button>`:''}`:'');
+ $('#compare-link').value=cmp.link;if(foc&&['compare-link','compare-metric'].includes(foc))$('#'+foc)&&$('#'+foc).focus();$('#cmp-form').onsubmit=e=>{e.preventDefault();loadCmp($('#compare-link').value)}}
+$('#cmpbar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.cube){cmp.cur=b.dataset.cube;csel.clear();refresh()}if(b.dataset.mode){cmp.mode=b.dataset.mode;csel.clear();pinned=shown=null;work.scrollTo(0,0);refresh();const x=$(`#groups [data-mode="${cmp.mode}"]`);x&&x.focus()}if(b.id==='cmp-all'){visible().forEach(c=>{c.foreign=true;csel.add(c.uid)});syncSel()}});
+$('#cmpbar').addEventListener('change',e=>{if(e.target.id==='compare-metric'){prefs.metric=e.target.value;cmp.mode='metrics';refresh()}});
+async function loadCmp(link){if(cmp.busy)return;cmp.err='';cmp.busy=true;cmp.link=link;const l=$('#compare-link');if(l)l.value=link;drawBars();
+ try{const x=await Cube.fetchCube(link);if(x.id===st.state.cubeId)throw new Error('That is your own cube. Paste a different one.');cmp.cubes.set(x.id,x);cmp.cur=x.id;cmp.link='';if($('#compare-link'))$('#compare-link').value='';csel.clear();if(cmp.mode==='metrics')cmp.mode='both';prefs.recent=[{id:x.id,name:x.name,n:x.boards.mainboard.length,by:x.owner},...prefs.recent.filter(r=>r.id!==x.id)].slice(0,8)}
+ catch(e){cmp.err=e.message}cmp.busy=false;if(V()==='compare')refresh();savePrefs()}
+function drawCmpPage(){drills=[];const c=cmp.cubes.get(cmp.cur);
+ if(!c){page.innerHTML=`<div class="empty" style="max-width:560px"><h2>Compare your cube with another</h2><p>Paste a link such as cubecobra.com/cube/list/modovintage above. You will see which cards you share, which are only in one cube, and any metric side by side.</p>${prefs.recent.length?`<p style="margin:26px 0 8px;color:var(--ink);font-weight:600">Recent cubes</p><div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">${prefs.recent.map(r=>`<button class="b" style="margin:0" data-recent="${E(r.id)}">${E(r.name)} <span class="dim">${E(r.n)}</span></button>`).join('')}</div>`:''}</div>`;return}
+ const mA=st.cards(),mB=c.boards.mainboard,a=Cube.metrics(mA),b=Cube.metrics(mB),d=M[prefs.metric],s1=d.scale(a,true),s2=d.scale(b,true),max=s1.map((x,i)=>Math.max(x,s2[i])||1),about=Cube.METRICS.find(x=>x.id===prefs.metric);
+ page.innerHTML=`<div style="padding:22px 26px 0"><h2 style="font-size:28px">${E(about.name)}</h2><p class="dim">${E(about.about.replace(/ Detected from card data.*/,''))} Bars are percentages on the same scale, because the cubes can differ in size.</p></div><div class="cmpm">${[[a,mA,st.state.name,'Your cube',false],[b,mB,c.name,'By '+(c.owner||'unknown'),true]].map(([m,cs,n,by,f])=>`<section class="msec"><h2 style="font-size:23px;margin-bottom:16px">${E(n)}<small>${E(by)}, ${P(cs.length)}</small></h2>${d.html(ctx(m,cs,{pct:true,max,foreign:f}))}</section>`).join('')}</div>`}
+page.addEventListener('click',e=>{const r=e.target.closest('[data-recent]');if(r)loadCmp(r.dataset.recent)});
+
+/* ---------- commands ---------- */
+const EX=`tag "removal": Swords to Plowshares; Bloodchief's Thirst
+untag "removal": Card Name
+add: Card Name; Another Card
+add to maybeboard: Card Name
+remove: Card Name
+move to maybeboard: Card Name
+swap: Old Card -> New Card
+category Blue: Card Name
+rename tag "old" -> "new"
+delete tag "old"
+# a search in braces stands for every card it finds
+tag "cheap": {t:creature cmc<=2}`;
+function drawCommands(){page.innerHTML=`<div class="doc"><h2>Commands from Claude</h2><p class="lead">Tell Claude what to change, paste its answer here, check the preview, then apply. Everything lands as one step you can undo.</p><div class="cmd"><div><textarea id="cmd-text" aria-label="Commands" spellcheck="false" placeholder='tag "removal": Card A; Card B'></textarea><div class="acts" style="margin:12px 0 22px"><button class="b pri" id="cmd-apply">Apply</button><button class="b" id="cmd-clear">Clear</button></div><details><summary>What you can write</summary><pre>${E(EX)}</pre></details></div><div id="cmd-prev" aria-live="polite"></div></div></div>`;
+ const t=$('#cmd-text');t.value=cmdText;let tm;t.oninput=()=>{cmdText=t.value;cmdResult='';clearTimeout(tm);tm=setTimeout(prev,90)};
+ $('#cmd-clear').onclick=()=>{t.value=cmdText='';cmdResult='';inboxText=null;prev();t.focus()};
+ $('#cmd-apply').onclick=async e=>{const b=e.currentTarget;if(b.disabled)return;b.disabled=true;b.innerHTML='<i class="spin"></i>Applying';const txt=cmdText;hold=true;
+  try{const r=await Cube.runCommands(txt);hold=false;pairs.forEach(x=>x>=st.history().length&&pairs.delete(x));const L=[`<h3>${r.changed?'Done: '+P(r.changed,'change')+' made':'Nothing changed'}</h3>`];if(r.notFound.length)L.push(`<p class="miss">Not found on Scryfall, so not added: ${r.notFound.map(E).join(', ')}</p>`);if(r.missing.length)L.push(`<p class="miss">Not in your cube, so skipped: ${r.missing.map(x=>E(x.name)).join(', ')}</p>`);if(r.errors.length)L.push(`<p class="miss">${P(r.errors.length,'line')} not understood: ${r.errors.map(x=>'line '+x.line).join(', ')}</p>`);if(r.changed)L.push('<p>Undo takes all of it back.</p>');
+   cmdResult=`<div class="op" data-result>${L.join('')}</div>`;if(inboxText&&(r.changed||!r.notFound.length)){Cube.markInbox(inboxText);inboxText=null;inbox=null}if(r.changed)cmdText='';prune();refresh();if(r.changed)toast(label(),{undo:1})}
+  catch(x){hold=false;cmdResult=`<div class="op" data-result><h3>Nothing was changed</h3><p class="miss">${E(x.message)}</p></div>`;refresh()}};prev()}
+function prev(){const box=$('#cmd-prev');if(!box)return;const p=Cube.parseCommands(cmdText),ok=p.ops.some(o=>o.cards.length||(o.names||[]).length||o.op==='renameTag'||o.op==='deleteTag');$('#cmd-apply').disabled=!ok;
+ if(!cmdText.trim()){box.innerHTML=cmdResult||'<h3>Preview</h3><p class="dim">What will change shows here as you type.</p>';return}
+ const names=o=>{const a=o.op==='swap'?o.pairs.map(x=>x.out.name+' → '+x.inName):o.op==='add'?o.names:o.cards.map(c=>c.name);return a.length?`<p>${a.slice(0,12).map(E).join(', ')}${a.length>12?' and '+(a.length-12)+' more':''}</p>`:''};
+ box.innerHTML=cmdResult+'<h3>Preview</h3>'+p.ops.map(o=>`<div class="op"><b>${E(o.summary)}</b>${names(o)}${o.missing.map(m=>`<p class="miss">${E(m.name)} is not in your cube.${m.suggestion?` Did you mean <button data-fix="${E(m.name)}" data-to="${E(m.suggestion)}">${E(m.suggestion)}</button>?`:''}</p>`).join('')}</div>`).join('')+p.errors.map(x=>`<div class="op"><b class="err">Line ${x.line}: ${E(x.why)}</b><p>${E(x.text)}</p></div>`).join('')}
+page.addEventListener('click',e=>{const f=e.target.closest('[data-fix]');if(f){cmdText=cmdText.replace(f.dataset.fix,()=>f.dataset.to);$('#cmd-text').value=cmdText;prev();$('#cmd-text').focus()}});
+
+/* ---------- sync ---------- */
+let syncMsg='',syncBusy=false;
+const when=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'just now':m<60?P(m,'minute')+' ago':m<1440?P(Math.round(m/60),'hour')+' ago':new Date(t).toLocaleDateString()};
+function drawSync(){const {diff:d,files}=st.csvFiles(),bn=b=>E(Cube.BOARD_NAMES[b]||b),it=(x,s)=>`<div class="ditem"><div class="card">${face(x.card)}</div><div>${E(x.card.name)}<small>${s}</small></div></div>`,two=files.length===2,
+ grp=(n,a,f)=>a.length?`<section class="dgrp"><h3>${n} <span class="dim">${a.length}</span></h3><div class="dl">${a.map(x=>it(x,f(x))).join('')}</div></section>`:'',
+ url=E(st.uploadUrl()),dl=(i,t)=>`<button class="b pri" data-csv="${i}">${t}</button>`;
+ const step=(t,b)=>`<li><p>${t}</p>${b||''}</li>`,open=`<a class="b" href="${url}" target="_blank" rel="noopener">Open the cube on Cube Cobra</a>`,rep='Press Edit, then “Replace with CSV Upload”, and choose the file.',save='Check the list of changes it shows, then press Save Changes.';
+ page.innerHTML=`<div class="doc"><h2>Sync with Cube Cobra</h2><p class="lead">Your edits stay in this browser until you upload them. Last read from Cube Cobra ${E(when(st.state.fetchedAt))}, version ${E(st.state.version)}.</p>
+ <div class="acts" style="margin:0 0 22px;align-items:center"><button class="b ${d.total?'':'pri'}" id="sync-check" ${syncBusy?'disabled':''}>${syncBusy?'<i class="spin"></i>Checking':'Check Cube Cobra'}</button>${d.total?'<button class="b pri" id="sync-up">Upload changes</button>':''}<span role="status" id="sync-msg">${syncMsg}</span></div>
+ <div class="syn"><div>${d.total?`<h2 style="font-size:23px;margin-bottom:14px">${P(d.total,'change')} not on Cube Cobra yet</h2>${grp('Added',d.added,x=>'to '+bn(x.board))}${grp('Removed',d.removed,x=>'from '+bn(x.board))}${grp('Moved',d.moved,x=>bn(x.from)+' to '+bn(x.to))}${grp('Retagged',d.retagged,x=>[x.added.length?'added '+x.added.map(E).join(', '):'',x.removed.length?'removed '+x.removed.map(E).join(', '):''].filter(Boolean).join('; '))}${grp('Filed under another color',d.recategorized,x=>E(x.from)+' to '+E(x.to))}<button class="b del" id="sync-reset">Discard all changes</button>`:'<h2 style="font-size:23px;margin-bottom:6px">Nothing to upload</h2><p class="dim">This matches the last copy read from Cube Cobra. Edit the cube and your changes will be listed here.</p>'}</div>
+ <div>${d.total?`<section class="box" id="upload-steps"><h3 style="margin-bottom:14px">How to upload</h3>${two?`<p class="sm" style="margin:-4px 0 16px">There are two files. Cube Cobra ignores tag and color changes on cards that stay put. The first file leaves out the ${P(d.labelOnly.length,'changed card')}, and the second has the whole cube with the new labels. Do both, in order.</p>`:''}<ol class="steps">${two?step('Download both files.',dl(0,'Download step 1')+' '+dl(1,'Download step 2'))+step('Go to your cube.',open)+step('Press Edit, then “Replace with CSV Upload”, and choose the file ending in step1.')+step(save)+step('Do the same again with the file ending in step2: Edit, “Replace with CSV Upload”, check, Save Changes. Your cube is short of cards until you do.'):step('Download the file.',dl(0,'Download CSV'))+step('Go to your cube.',open)+step(rep)+step(save)}${step('Come back here and press Check Cube Cobra. The list on this page should be empty.')}</ol></section>`:''}
+ <section class="box"><h3>Backup</h3><p class="dim sm">Saves your cube, tags and unsent changes to one file. Restoring replaces what is here now.</p><div class="acts"><button class="b" data-backup>Download backup</button><button class="b" id="restore">Restore backup</button><input type="file" id="restore-file" accept=".json,application/json" hidden></div></section></div></div></div>`;
+ }
+page.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.csv!=null){const f=st.csvFiles().files[+b.dataset.csv];if(f){Cube.download(f.name,f.text);toast('Downloaded '+f.name)}}
+ else if(b.id==='sync-up'){const s=$('#upload-steps');s.scrollIntoView({block:'nearest'});s.querySelector('button').focus()}
+ else if(b.id==='sync-reset')confirmDlg('Discard all changes?','Every card goes back to how it was when last read from Cube Cobra. You can undo this.','Discard changes',()=>{st.resetToBase();prune();toast(label(),{undo:1})});
+ else if(b.id==='restore')$('#restore-file').click();
+ else if(b.id==='sync-check'){syncBusy=true;syncMsg='';drawSync();try{const r=await st.sync();syncMsg=(r.changed?'Read a newer version from Cube Cobra. ':'No changes on Cube Cobra. ')+(r.kept?P(r.kept,'local change')+' kept.':'Nothing left to upload.')}catch(x){syncMsg=`<span class="err">${E(x.message)} Your edits are safe here.</span>`}syncBusy=false;prune();if(V()==='sync'){refresh();$('#sync-check').focus()}}});
+page.addEventListener('change',async e=>{if(e.target.id!=='restore-file'||!e.target.files[0])return;const f=e.target.files[0],t=await f.text();e.target.value='';let x;try{x=JSON.parse(t)}catch(z){x=null}if(!x||!x.boards||!x.base)return toast('That file is not a backup from this editor. Pick a .json file downloaded here.',{err:1});confirmDlg('Restore this backup?',`It replaces the cube and changes in this browser with “${x.name}”. This cannot be undone, so download a backup of the current state first if you need it.`,'Restore backup',()=>{try{st.importState(t);sel.clear();pinned=shown=null;refresh();toast('Backup restored.')}catch(z){toast(z.message,{err:1})}})});
+document.addEventListener('click',e=>{if(e.target.closest('[data-backup]')){Cube.download((st.state.name||'cube').replace(/[^\w-]+/g,'_')+'_backup.json',st.exportState(),'application/json');toast('Backup downloaded.')}});
+
+/* ---------- strips: inbox and storage ---------- */
+function drawStrips(){const s=$('#strips');let h='';if(noStore||!st.storageOk)h+=`<div class="strip warn"><span>This browser is not saving your work, so closing the page loses it. Download a backup before you leave.</span><button class="b" data-backup>Download backup</button></div>`;
+ if(inbox)h+=`<div class="strip" id="inbox"><span><b style="font-weight:600">Claude sent changes.</b> ${E(inbox.note)}</span><button class="b pri" id="inbox-go">Review</button><button class="b" id="inbox-no">Dismiss</button></div>`;if(s._h!==h){s._h=h;s.innerHTML=h}}
+$('#strips').addEventListener('click',e=>{if(e.target.closest('#inbox-go')){cmdText=inbox.commands;inboxText=inbox.id;cmdResult='';inbox=null;go('commands')}else if(e.target.closest('#inbox-no')){Cube.markInbox(inbox.id);inbox=null;drawStrips()}});
+
+/* ---------- drawing ---------- */
+function drawBars(){const v=V();$('#tagbar').hidden=v!=='tag';$('#cmpbar').hidden=v!=='compare';if(v==='tag')drawTagbar();if(v==='compare')drawCmpbar();
+ const t=isCards();$('#tools').hidden=!t;$('#board-l').hidden=v==='compare'||prefs.by==='board';$('#add-wrap').hidden=v!=='cube';$('#selmode').hidden=v==='tag'||railOn2();$('#inside-l').hidden=prefs.lay!=='stacks';$('#size-l').hidden=prefs.lay==='list';
+ const g=$('#group-by');g.innerHTML=Object.entries(Cube.GROUPS).filter(([k])=>v!=='compare'||k!=='board').map(([k,n])=>`<option value="${k}">${n}</option>`).join('');g.value=v==='compare'&&prefs.by==='board'?'color':prefs.by;$('#inside').value=prefs.inside;$('#sort').value=prefs.sort;$('#size').value=prefs.size;
+ $('#board').innerHTML=Object.keys(st.boards()).map(b=>`<option value="${E(b)}">${E(Cube.BOARD_NAMES[b]||b)} (${st.cards(b).length})</option>`).join('');$('#board').value=prefs.board;$$('#viewsw button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lay===prefs.lay))}
+const railOn2=()=>innerWidth>=1000;
+function drawTop(){$('#cname').textContent=st.state.name;document.title=st.state.name;const u=$('#undo'),r=$('#redo');u.disabled=!st.canUndo();r.disabled=!st.canRedo();u.title=st.canUndo()?'Undo: '+st.undoLabel()+' (Ctrl+Z)':'Nothing to undo';r.title='Redo (Ctrl+Shift+Z)';const n=st.diff().total;$('#sync-txt').innerHTML=n?`${P(n,'change')}<span class="lbl2"> to upload</span>`:'Up to date';$('#sync-state').classList.toggle('dirty',!!n);$$('[data-view]').forEach(b=>b.dataset.view===V()?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'))}
+function refresh(){savePrefs();if(!st.boards()[prefs.board])prefs.board='mainboard';drawTop();drawStrips();const cards=isCards();work.hidden=!cards;page.hidden=cards;$('#rail').hidden=!cards;drawBars();
+ if(cards){page.innerHTML='';drawTray();drawWork();drawRail()}else{work.replaceChildren();$('#tray-c').replaceChildren();$('#tray').hidden=true;const y=page.scrollTop;({metrics:drawMetrics,compare:drawCmpPage,commands:drawCommands,sync:drawSync})[V()]();page.scrollTop=y}
+ if(cards&&!cmp.cur&&V()==='compare')drawCmpPage();drawSelbar();flo.hidden=true;if(dlg.open&&dlgCard)drawDet()}
+function go(v){if(v!==V()){$('#toasts').replaceChildren();closeDrawer();page.scrollTop=0;cmp.err='';syncMsg='';if(pinned&&pinned.foreign)pinned=null;if(shown&&shown.foreign)shown=null;if(v==='tag')sel.clear()}closeDrawer();prefs.view=v;tip.hidden=true;refresh()}
+let wide0=innerWidth>=1000;addEventListener('resize',()=>{const w=innerWidth>=1000;if(w!==wide0){wide0=w;refresh()}});
+if(!['cube','metrics','compare','tag','commands','sync'].includes(prefs.view))prefs.view='cube';
+refresh();
+const pollInbox=()=>{if(document.hidden||inbox||inboxText)return;Cube.checkInbox().then(x=>{if(x&&!inbox&&!inboxText){inbox=x;drawStrips()}})};pollInbox();setInterval(pollInbox,60000);document.addEventListener('visibilitychange',pollInbox);
+</script>
+</body>
+</html>
