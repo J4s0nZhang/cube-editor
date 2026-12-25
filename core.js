@@ -167,6 +167,10 @@ function roleOf(a, c) {
   return { enabler: pick('enabler', a.e), payoff: pick('payoff', a.p), target: !!(a.t && a.t(c)) };
 }
 
+/* Everything the metrics count that a tag can correct. key is the tag that forces it on; "not:" + key forces it off. */
+const ROLES = [{ key: 'removal', group: 'Removal', name: 'Removal' }, ...ARCHETYPES.flatMap(a => ['enabler', 'payoff'].map(r => ({ key: a.id + ':' + r, group: a.name, name: a.name + ' ' + r + 's', about: r === 'enabler' ? a.enablerLabel : a.payoffLabel })))];
+function countsAs(c, key) { if (key === 'removal') return !isLand(c) && !!removalInfo(c); const [id, r] = key.split(':'), a = ARCHETYPES.find(x => x.id === id); return !!a && roleOf(a, c)[r]; }
+
 /* ---------- metrics ---------- */
 const letter = c => ({ White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G', Multicolored: 'M', Colorless: 'C', Lands: 'L' })[c.cat] || 'C';
 const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
@@ -392,6 +396,10 @@ const store = {
   tag: (u, t) => edit(`Tag ${plural(u.length, 'card')} ${canonTag(t)}`, () => R.tag(u, t)),
   untag: (u, t) => edit(`Remove ${canonTag(t)} from ${plural(u.length, 'card')}`, () => R.untag(u, t)),
   toggleTag: (uid, t) => { const c = find(uid).card; t = canonTag(t); return c.tags.includes(t) ? store.untag([uid], t) : store.tag([uid], t); },
+  /* Make cards count, or not count, toward a metric role. Only adds a correcting tag where detection says otherwise. */
+  setRole: (u, key, on) => { const role = ROLES.find(x => x.key === key); return edit(on ? `Count ${plural(u.length, 'card')} as ${role.name}` : `Stop counting ${plural(u.length, 'card')} as ${role.name}`, () => { const used = new Set(), n = mapCards(u, c => {
+    if (countsAs(c, key) === on) return c;
+    const x = { ...c, tags: c.tags.filter(t => t.toLowerCase() !== key && t.toLowerCase() !== 'not:' + key) }; if (countsAs(x, key) !== on) { const t = canonTag(on ? key : 'not:' + key); used.add(t); x.tags.push(t); } return x; }); used.forEach(t => defTag(t)); return n; }); },
   move: (u, b, before) => edit(`Move ${plural(u.length, 'card')} to ${BOARD_NAMES[b] || b}`, () => R.move(u, b, before)),
   remove: u => edit(`Remove ${plural(u.length, 'card')}`, () => R.remove(u)),
   add: (cards, b) => edit(`Add ${plural(cards.length, 'card')}`, () => R.add(cards, b)),
@@ -558,6 +566,6 @@ function download(name, text, type) { if (IO) return IO.download(name, text); co
 function imageFallback() { document.addEventListener('error', e => { const i = e.target; if (!i || i.tagName !== 'IMG' || !i.dataset.id) return; const id = i.dataset.id; if (isUuid(id) && !i.dataset.retry) { i.dataset.retry = 1; i.src = scryImg(id, /small/.test(i.src) ? 'small' : 'normal'); } else i.classList.add('noimg'); }, true); }
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m]);
 
-root.Cube = { CUBE_ID, KEY, COLORS, COLOR_NAMES, CATS, PAIRS, TYPES, BOARD_NAMES, TAG_PALETTE, ARCHETYPES: ARCHETYPES.map(a => ({ id: a.id, name: a.name })), METRICS, GROUPS, store, metrics, compare, group, sort, compileQuery, typeOf, isLand, isCreature, letter, removalInfo, fixingColors, pairKey, parseCubeId, fetchCube, normalizeCube, lookupCards, autocomplete, parseCommands, runCommands, checkInbox, markInbox, download, imageFallback, toCsv, esc, norm };
+root.Cube = { CUBE_ID, KEY, COLORS, COLOR_NAMES, CATS, PAIRS, TYPES, BOARD_NAMES, TAG_PALETTE, ARCHETYPES: ARCHETYPES.map(a => ({ id: a.id, name: a.name })), METRICS, GROUPS, store, metrics, compare, group, sort, compileQuery, typeOf, isLand, isCreature, letter, removalInfo, countsAs, ROLES, fixingColors, pairKey, parseCubeId, fetchCube, normalizeCube, lookupCards, autocomplete, parseCommands, runCommands, checkInbox, markInbox, download, imageFallback, toCsv, esc, norm };
 if (typeof module !== 'undefined') module.exports = root.Cube;
 })(typeof window !== 'undefined' ? window : globalThis);

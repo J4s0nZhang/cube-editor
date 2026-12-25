@@ -194,7 +194,11 @@ dialog::backdrop{background:#0b0c0dc4}
 .det .facts h2{font-size:28px;margin-top:0}.det .tx{font-size:15px}
 
 /* tag bar */
-#tags{display:flex;gap:5px;flex-wrap:wrap;max-height:104px;overflow:auto;flex:1 1 62%;padding:2px}
+#tags{display:flex;gap:5px;flex-wrap:wrap;max-height:104px;overflow:auto;flex:1;min-width:0;padding:2px}
+.tagrow{display:flex;gap:10px;align-items:baseline;flex:1 0 100%;min-width:0}.lbx{color:var(--dim);flex:none}
+#tag-form{display:flex;gap:6px}#new-tag{width:140px}#tagbar .how{min-width:0}
+.pick{border-color:#5a5d64;font-weight:600;max-width:300px}.pick .nm{overflow:hidden;text-overflow:ellipsis}.pick .dim{font-weight:500}
+.picker{width:320px}.picker .lab{padding:9px 9px 4px;color:var(--dim);font-size:13px}.picker .mi{display:flex;align-items:center;gap:9px;width:100%;min-height:32px;padding:0 9px;border:0;border-radius:5px;background:none;cursor:pointer;text-align:left}.picker .mi:hover,.picker .mi[aria-selected=true]{background:#45484e}.picker .mi .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.picker form{position:sticky;top:-6px;background:#2f3135;z-index:1}
 .tagb{display:inline-flex;align-items:center;gap:7px;height:30px;border-radius:6px;border:1px solid var(--line);background:none;padding:0 11px;cursor:pointer;font-weight:500}
 .tagb:hover{background:var(--raise)}.tagb[aria-pressed=true]{background:color-mix(in srgb,var(--k) 38%,#212225);border-color:var(--k)}
 .tagb span{color:var(--dim)}.tagb[aria-pressed=true] span{color:var(--ink)}
@@ -284,7 +288,8 @@ details summary{cursor:pointer;font-weight:500}
 }
 @media (max-width:700px){
  #top h1{display:none}#top .grp{margin-right:auto}
- .bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:6px 10px}.bar>*{flex:none}#tagbar,#cmpbar{flex-wrap:wrap;overflow:visible}#tags{flex-wrap:nowrap;flex:0 0 100%}#tags>*{flex:none}
+ .bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:6px 10px}.bar>*{flex:none}#tagbar,#cmpbar{flex-wrap:wrap;overflow:visible}#tags{flex-wrap:nowrap;flex:1 1 0}.tagrow{width:100%}#tags>*{flex:none}
+ #tagbar .how{flex:1 1 100%;white-space:normal}#tag-form{flex:none}
  #tagbar .sp,#cmpbar .sp{display:none}#compare-link{flex:1 1 150px!important;width:0!important}#groups{width:100%;overflow-x:auto}
  #sync-state .lbl2{display:none}.det{grid-template-columns:minmax(0,1fr);width:auto}.det .big{max-width:250px;margin:auto}
  .rows{gap:9px 8px}.rows .v .dim{display:none}.stats{gap:12px 22px}.stat b{font-size:26px}.two{grid-template-columns:minmax(0,1fr)}
@@ -332,7 +337,7 @@ details summary{cursor:pointer;font-weight:500}
 <div id="float" hidden></div><div id="tip" hidden></div>
 <dialog id="dlg"></dialog>
 <script src="snapshot.js"></script>
-<script src="core.js?v=my2la8df"></script>
+<script src="core.js?v=my2lu5pb"></script>
 <script>
 'use strict';
 Cube.store.init(window.CUBE_SNAPSHOT); Cube.imageFallback();
@@ -347,7 +352,7 @@ $('#undo').innerHTML=ic('undo');$('#redo').innerHTML=ic('redo');$('#srch').inser
 const PK='json-cube-editor:design-a';let prefs={view:'cube',lay:'stacks',by:'color',inside:'cnc',sort:'cmc',size:'0',board:'mainboard',tray:false,recent:[],metric:'colorShare'};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem(PK))||{})}catch(e){}
 const savePrefs=()=>{try{localStorage.setItem(PK,JSON.stringify(prefs))}catch(e){}};
-let q='',sel=new Set(),csel=new Set(),anchor=null,pinned=null,shown=null,selMode=false,tag=null,tagFilter='all',inbox=null,inboxText=null,cmdText='',cmdResult='',noStore=false;
+let q='',sel=new Set(),csel=new Set(),anchor=null,pinned=null,shown=null,selMode=false,tag=null,role=null,tagFilter='all',inbox=null,inboxText=null,cmdText='',cmdResult='',noStore=false;
 let cmp={cubes:new Map(),cur:null,mode:'both',busy:false,err:'',link:''};
 try{localStorage.setItem(PK+':t','1');localStorage.removeItem(PK+':t')}catch(e){noStore=true}
 const V=()=>prefs.view,isCards=()=>V()==='cube'||V()==='tag'||(V()==='compare'&&cmp.cur&&cmp.mode!=='metrics');
@@ -368,7 +373,7 @@ function undo(){setLive(false);const n=st.history().length,two=pairs.has(n);cons
 function redo(){setLive(false);const two=pairs.has(st.history().length+2);const l=st.redo();if(two)st.redo();if(l){prune();toast('Redid: '+l)}}
 st.subscribe(w=>{if(w==='paused')return paused();if(w==='edit'){const n=st.history().length;pairs.forEach(x=>x>=n&&pairs.delete(x))}if(w==='load'||w==='sync')pairs.clear();if(!hold)refresh()});
 function prune(){sel.forEach(u=>st.find(u)||sel.delete(u));if(pinned&&!pinned.foreign&&!st.find(pinned.uid))pinned=null;syncSel()}
-const PAST={File:'Filed',Tag:'Tagged',Untag:'Untagged',Move:'Moved',Remove:'Removed',Add:'Added',Create:'Created',Recolor:'Recolored',Rename:'Renamed',Delete:'Deleted',Discard:'Discarded',Bulk:'Applied bulk'};
+const PAST={File:'Filed',Tag:'Tagged',Untag:'Untagged',Move:'Moved',Remove:'Removed',Add:'Added',Create:'Created',Recolor:'Recolored',Rename:'Renamed',Count:'Counted',Stop:'Stopped',Delete:'Deleted',Discard:'Discarded',Bulk:'Applied bulk'};
 const label=()=>{let l=st.undoLabel().replace(/^Tag (\d+ cards?) (.*)$/,'Tag $1 “$2”');return l.replace(/^\w+/,w=>PAST[w]||w)};
 function done(n,none){if(st.live)return paused();n?toast(label(),{undo:1}):toast(none||'Nothing to change.')}
 
@@ -411,7 +416,11 @@ function cardEl(c,k,mode){ // elements are reused while the card object and mode
   el.innerHTML=list?`<span class="sw" style="--k:${kv(c)}"></span>${tk}<span class="nm">${E(c.name)}</span>${pips(c)}<span class="ck">${ic('check')}</span>`:face(c)+tk+`<span class="ck">${ic('check')}</span>`;cache.set(key,el)}
  return el}
 let tagSig='';
-function mark(el){const c=el._c;if(V()==='tag'){el.removeAttribute('aria-selected');const on=!!tag&&c.tags.includes(tag);el.setAttribute('aria-pressed',on);el.style.setProperty('--tg',tagCol[tag]||'#888')}else{el.removeAttribute('aria-pressed');el.setAttribute('aria-selected',curSel().has(c.uid))}el.classList.remove('drag-src');const k=V()==='cube'&&(st.live?chg.out.has(c.uid)&&'Leaving':chg.in.has(c.uid)&&'New');if(k)el.dataset.chg=k;else delete el.dataset.chg;el.setAttribute('aria-label',c.name+(k?', '+k.toLowerCase():''))}
+/* What the Tag cards page is editing: one of your tags, or a role the metrics count. */
+const ROLECOL='#3aa79f',picked=()=>role||tag,tagOn=c=>role?Cube.countsAs(c,role):!!tag&&c.tags.includes(tag);
+const setPicked=(u,on)=>role?st.setRole(u,role,on):on?st.tag(u,tag):st.untag(u,tag);
+const togglePicked=uid=>{const f=st.find(uid);if(f)setPicked([uid],!tagOn(f.card))};
+function mark(el){const c=el._c;if(V()==='tag'){el.removeAttribute('aria-selected');el.setAttribute('aria-pressed',tagOn(c));el.style.setProperty('--tg',role?ROLECOL:tagCol[tag]||'#888')}else{el.removeAttribute('aria-pressed');el.setAttribute('aria-selected',curSel().has(c.uid))}el.classList.remove('drag-src');const k=V()==='cube'&&(st.live?chg.out.has(c.uid)&&'Leaving':chg.in.has(c.uid)&&'New');if(k)el.dataset.chg=k;else delete el.dataset.chg;el.setAttribute('aria-label',c.name+(k?', '+k.toLowerCase():''))}
 const cardOf=t=>t&&t.closest&&t.closest('#work .card,#work .row,#tray-c .card');
 const inOrder=()=>$$('#work .card,#work .row').concat($$('#tray-c .card'));
 
@@ -430,7 +439,7 @@ function visible(){ // cards shown right now
  const f=Cube.compileQuery(q);
  if(V()==='compare'){const r=cmpRes();return (cmp.mode==='both'?r.both.map(x=>x.a):cmp.mode==='mine'?r.onlyA:r.onlyB).filter(f)}
  let a=(prefs.by==='board'?st.all():st.cards(prefs.board)).filter(f);
- if(V()==='tag'&&tag&&tagFilter==='has')a=a.filter(c=>c.tags.includes(tag));if(V()==='tag'&&tag&&tagFilter==='not')a=a.filter(c=>!c.tags.includes(tag));if(V()==='tag'&&tagFilter==='none')a=a.filter(c=>!c.tags.length);return a}
+ if(V()==='tag'&&picked()&&tagFilter==='has')a=a.filter(tagOn);if(V()==='tag'&&picked()&&tagFilter==='not')a=a.filter(c=>!tagOn(c));if(V()==='tag'&&tagFilter==='none')a=a.filter(c=>!c.tags.length);return a}
 function total(){if(V()==='compare'){const r=cmpRes();return cmp.mode==='both'?r.both.length:cmp.mode==='mine'?r.onlyA.length:r.onlyB.length}return (prefs.by==='board'?st.all():st.cards(prefs.board)).length}
 function drawWork(){
  const sx=work.scrollLeft,sy=work.scrollTop,fu=document.activeElement&&document.activeElement._c&&document.activeElement._c.uid,mode0=V(),lay=prefs.lay,by=mode0==='compare'&&prefs.by==='board'?'color':prefs.by;
@@ -500,7 +509,7 @@ const tagMenu=(have)=>`<form><input class="in" placeholder="New tag" aria-label=
 function addForeign(cs,b){if(!cs.length)return;if(st.live)return paused();const ids=st.add(cs.map(c=>({...c,foreign:undefined,tags:[]})),b);csel.clear();toast(label()+' to '+(b==='maybeboard'?'maybeboard':'your cube'),{undo:1});refresh();return ids}
 function factClick(e,inDlg){const b=e.target.closest('button');if(!b||b.dataset.close!=null)return;const x=info(inDlg?dlgCard:railUid&&shown);if(!x)return;const c=x.c,u=[c.uid];
  if(b.dataset.untag!=null)return done(st.untag(u,b.dataset.untag));
- if(b.dataset.not){const pos=c.tags.find(t=>t.toLowerCase()===b.dataset.not);if(pos)return done(st.untag(u,pos));return done(st.tag(u,'not:'+b.dataset.not))}
+ if(b.dataset.not)return done(st.setRole(u,b.dataset.not,false));
  const a=b.dataset.act;if(a==='flip'){if(inDlg){dlgFace=dlgFace?'':'back';drawDet()}else{railFace=railFace?'':'back';drawRail(c)}}
  else if(a==='tag')menu(b,tagMenu(c.tags),t=>done(st.tag(u,t)));else if(a==='cat')menu(b,catMenu(),k=>done(st.setCategory(u,k),'Already filed under '+k+'.'));
  else if(a==='move')done(st.move(u,x.board==='mainboard'?'maybeboard':'mainboard'));else if(a==='remove'){if(inDlg)dlg.close();removeCards(u)}
@@ -547,10 +556,10 @@ $('#main').addEventListener('pointerdown',e=>{if(e.button!==0||!isCards())return
  if(!el){const r=work.getBoundingClientRect();if(e.clientX-r.left>work.clientWidth||e.clientY-r.top>work.clientHeight)return}
  if(e.pointerType==='touch')return;
  if(document.activeElement&&document.activeElement.matches('input,textarea,select'))document.activeElement.blur();
- if(V()==='tag'){if(el){if(!tag){needTag();return}paint={on:!el._c.tags.includes(tag),u:new Set()};paintCard(el)}return}
+ if(V()==='tag'){if(el){if(!picked()){needTag();return}paint={on:!tagOn(el._c),u:new Set()};paintCard(el)}return}
  press={x:e.clientX,y:e.clientY,el,shift:e.shiftKey,mod:e.ctrlKey||e.metaKey,id:e.pointerId}});
-const needTag=()=>{toast('Create or pick a tag first, then click cards.');const n=$('#new-tag');n&&n.focus()};
-function paintCard(el){if(paint.u.has(el._c.uid)||el._c.tags.includes(tag)===paint.on)return;paint.u.add(el._c.uid);inOrder().forEach(x=>x._c.uid===el._c.uid&&x.setAttribute('aria-pressed',paint.on))}
+const needTag=()=>{toast('Create or pick a tag first, then click cards.');const n=$('#tag-pick');n&&n.focus()};
+function paintCard(el){if(paint.u.has(el._c.uid)||tagOn(el._c)===paint.on)return;paint.u.add(el._c.uid);inOrder().forEach(x=>x._c.uid===el._c.uid&&x.setAttribute('aria-pressed',paint.on))}
 let px=0,py=0,raf=0,lastPaint=null;
 addEventListener('pointermove',e=>{px=e.clientX;py=e.clientY;
  if(paint){const es=e.getCoalescedEvents?e.getCoalescedEvents():[e];(es.length?es:[e]).forEach(p=>{const from=lastPaint||[p.clientX,p.clientY],n=Math.max(1,Math.ceil(Math.hypot(p.clientX-from[0],p.clientY-from[1])/9));for(let i=1;i<=n;i++){const el=cardOf(document.elementFromPoint(from[0]+(p.clientX-from[0])*i/n,from[1]+(p.clientY-from[1])*i/n));el&&paintCard(el)}lastPaint=[p.clientX,p.clientY]});return}
@@ -580,7 +589,7 @@ function startBox(){const r=work.getBoundingClientRect(),sl=work.scrollLeft,stp=
  box={x:press.x-r.left+sl,y:press.y-r.top+stp,el,base:new Set(s),rs:$$('.card,.row',work).map(e=>{const k=e.getBoundingClientRect(),t=k.top-r.top+stp;return {e,u:e._c.uid,l:k.left-r.left+sl,r:k.right-r.left+sl,t,b:t+(strip&&e.nextElementSibling?strip:k.height),on:s.has(e._c.uid)}})};syncSel();raf=raf||requestAnimationFrame(loop)}
 function endAll(){if(drag){drag.g.remove();drag.over&&drag.over.classList.remove('over','no');inOrder().forEach(x=>x.classList.remove('drag-src'))}if(box)box.el.remove();document.body.classList.remove('dragging');document.body.style.cursor='';drag=box=press=paint=lastPaint=null;cancelAnimationFrame(raf);raf=0}
 addEventListener('pointerup',e=>{
- if(paint){const p=paint;endAll();if(p.u.size){const u=[...p.u];p.on?st.tag(u,tag):st.untag(u,tag);if(u.length>1)toast(label(),{undo:1})}return}
+ if(paint){const p=paint;endAll();if(p.u.size){const u=[...p.u];setPicked(u,p.on);if(u.length>1||role)toast(label(),{undo:1})}return}
  if(drag){const d=drag,t=document.elementFromPoint(e.clientX,e.clientY),h=t&&t.closest('[data-drop-remove],[data-drop-by]');endAll();if(h)dropOn(d,h);supp=true;setTimeout(()=>supp=false,0);return}
  if(box){endAll();syncSel();return}
  if(press){const p=press;press=null;if(p.el)clickCard(p.el,e);else if(!p.mod&&!p.shift&&V()!=='tag')clearSel()}});
@@ -592,7 +601,7 @@ function dropOn(d,h){const u=d.u;if(h.dataset.dropRemove!=null)return removeCard
  if(other.length){const nm=Cube.BOARD_NAMES[prefs.board]||prefs.board;together(()=>st.move(other,prefs.board),()=>{if(by==='color')st.setCategory(u,key);else if(by==='tag'&&key)st.tag(u,key)});sel.clear();syncSel();return toast('Moved '+P(other.length)+' to '+nm+(by==='color'?', filed under '+key:by==='tag'&&key?', tagged '+key:''),{undo:1})}
  const r=st.drop(u,by,key,d.from);if(!r.ok)return toast(r.reason,{err:1});done(r.n,by==='color'?'Already filed under '+key+'.':'Nothing to change there.')}
 // touch: tap opens or toggles, scrolling stays native
-$('#main').addEventListener('click',e=>{if(e.pointerType!=='touch'||supp)return;const el=cardOf(e.target);if(!el||!isCards())return;if(V()==='tag'){if(!tag)return needTag();st.toggleTag(el._c.uid,tag);return}clickCard(el,e)});
+$('#main').addEventListener('click',e=>{if(e.pointerType!=='touch'||supp)return;const el=cardOf(e.target);if(!el||!isCards())return;if(V()==='tag'){if(!picked())return needTag();togglePicked(el._c.uid);return}clickCard(el,e)});
 $('#main').addEventListener('dblclick',e=>{const el=cardOf(e.target);if(el&&isCards()&&V()!=='tag'&&railOn())details(el._c)});
 work.addEventListener('click',e=>{const a=e.target.closest('[data-all]');if(a){const s=curSel(),els=$$('.card,.row',a.closest('.col,.sec')),all=els.every(x=>s.has(x._c.uid));els.forEach(x=>{if(cmp.mode==='theirs'&&V()==='compare')x._c.foreign=true;all?s.delete(x._c.uid):s.add(x._c.uid)});syncSel()}
  if(e.target.closest('#clear-q')){q='';$('#search').value='';drawWork();$('#search').focus()}if(e.target.closest('#to-main')){prefs.board='mainboard';refresh()}
@@ -609,7 +618,7 @@ addEventListener('keydown',e=>{const inText=e.target.matches&&e.target.matches('
  if(mod&&k==='a'&&V()!=='tag'){e.preventDefault();const s=curSel();$$('#work .card,#work .row').forEach(x=>{if(cmp.mode==='theirs'&&V()==='compare')x._c.foreign=true;s.add(x._c.uid)});syncSel();return}
  if((e.key==='Delete'||e.key==='Backspace')&&V()==='cube'&&sel.size){e.preventDefault();removeCards([...sel]);return}
  const el=cardOf(document.activeElement);if(!el||el!==document.activeElement)return;
- if(e.key==='Enter'||e.key===' '){e.preventDefault();if(V()==='tag')return tag?void st.toggleTag(el._c.uid,tag):needTag();if(e.key==='Enter')details(el._c);else{const s=curSel();s.has(el._c.uid)?s.delete(el._c.uid):s.add(el._c.uid);anchor=el._c.uid;syncSel()}return}
+ if(e.key==='Enter'||e.key===' '){e.preventDefault();if(V()==='tag')return picked()?void togglePicked(el._c.uid):needTag();if(e.key==='Enter')details(el._c);else{const s=curSel();s.has(el._c.uid)?s.delete(el._c.uid):s.add(el._c.uid);anchor=el._c.uid;syncSel()}return}
  const o=inOrder(),i=o.indexOf(el);let to=null;if(e.key==='ArrowDown')to=o[i+1];if(e.key==='ArrowUp')to=o[i-1];
  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){if(prefs.lay==='grid')to=o[i+(e.key==='ArrowRight'?1:-1)];else{const cs=$$('.col,.sec',work).filter(c=>c.querySelector('.card,.row')),ci=cs.indexOf(el.closest('.col,.sec')),n=cs[ci+(e.key==='ArrowRight'?1:-1)];if(n){const j=$$('.card,.row',cs[ci]).indexOf(el),x=$$('.card,.row',n);to=x[Math.min(j,x.length-1)]}}}
  if(to){e.preventDefault();el.tabIndex=-1;to.tabIndex=0;to.focus();to.scrollIntoView({block:'nearest',inline:'nearest'});drawRail(to._c)}});
@@ -634,15 +643,30 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-view]');if
   catch(e){toast('Could not add the card. '+e.message,{err:1})}busy=false;a.disabled=false;a.focus()}}
 
 /* ---------- tag view ---------- */
-function drawTagbar(){const ts=st.tags();if(tag&&!ts.some(t=>t.name===tag))tag=null;if(!tag&&ts.length)tag=ts[0].name;const b=$('#tagbar'),keep=$('#new-tag'),val=keep?keep.value:'',foc=document.activeElement===keep;const n=visible().length,cur=ts.find(t=>t.name===tag);
- b.innerHTML=`<form id="tag-form" style="display:flex;gap:6px"><input class="in" id="new-tag" placeholder="New tag name" aria-label="New tag name" autocomplete="off" style="width:150px"><button class="b pri" id="new-tag-go">Create tag</button></form>`+
- (cur?`<span class="cur"><i class="sw" style="--k:${E(cur.color)}"></i>Click cards, or drag across them, to tag “${E(tag)}”</span><span class="sp"></span><label>Show <select class="in" id="tag-filter"><option value="all">All cards</option><option value="has">With this tag</option><option value="not">Without this tag</option><option value="none">With no tags at all</option></select></label><button class="b" id="tag-all" ${n?'':'disabled'}>Tag all shown (${n})</button><button class="b" id="untag-all" ${n?'':'disabled'}>Untag all shown</button>`:'<span class="dim">Name a tag to start, for example “combo” or “cut next”. Then click cards to add it.</span>')+
- (ts.length?`<div id="tags">${ts.map(t=>`<button class="tagb" data-tag="${E(t.name)}" aria-pressed="${t.name===tag}" style="--k:${E(t.color)}"><i class="sw"></i>${E(t.name)} <span>${t.count}</span></button>`).join('')}</div><div class="grp" role="group" aria-label="Picked tag"><button class="b q" id="tag-ren">Rename</button><button class="b q" id="tag-col">Color</button><button class="b q del" id="tag-del">Delete</button></div>`:'');
- $('#new-tag').value=val;if(foc)$('#new-tag').focus();if($('#tag-filter'))$('#tag-filter').value=tagFilter;$('#tag-form').onsubmit=e=>{e.preventDefault();const i=$('#new-tag'),v=i.value;if(!v.trim())return i.focus();i.value='';i.blur();const had=st.tags().length;const nt=st.createTag(v);if(!nt)return toast('That name has no usable characters. Try letters or numbers.',{err:1});tag=nt;refresh();if(st.tags().length===had)toast('Picked the existing tag '+nt+'.')}}
+const isRoleTag=t=>/^(not:)?(removal|\w+:(enabler|payoff))$/i.test(t);
+function drawTagbar(){const ts=st.tags().filter(t=>t.count||t.name===tag||!isRoleTag(t.name));if(tag&&!ts.some(t=>t.name===tag))tag=null;if(!tag&&!role&&ts.length)tag=ts[0].name;const b=$('#tagbar'),keep=$('#new-tag'),val=keep?keep.value:'',foc=document.activeElement&&document.activeElement.id;const n=visible().length,cur=role?null:ts.find(t=>t.name===tag),R=role&&Cube.ROLES.find(x=>x.key===role),any=!!(cur||R),cnt=role?st.cards().filter(tagOn).length:cur?cur.count:0;
+ b.innerHTML=`<span class="lbx" id="pick-l">Editing</span><button class="b pick" id="tag-pick" aria-haspopup="true" aria-expanded="false" aria-describedby="pick-l">${any?`<i class="sw" style="--k:${R?ROLECOL:E(cur.color)}"></i><span class="nm">${E(R?R.name:tag)}</span><span class="dim">${cnt}</span>`:'<span class="nm">Pick a tag</span>'}${ic('down')}</button>`+
+ (cur?`<div class="grp" role="group" aria-label="Picked tag"><button class="b q" id="tag-ren">Rename</button><button class="b q" id="tag-col">Color</button><button class="b q del" id="tag-del">Delete</button></div>`:'')+
+ `<span class="dim sm how">${R?'Colored cards count in Metrics'+(R.about?' ('+E(R.about.charAt(0).toLowerCase()+R.about.slice(1))+')':'')+'. Click a card to change that.':cur?'Click cards, or drag across them, to add or remove it.':'Create a tag below, or pick something the metrics count. Then click cards.'}</span><span class="sp"></span>`+
+ (any?`<label>Show <select class="in" id="tag-filter"><option value="all">All cards</option><option value="has">${R?'Counted':'With this tag'}</option><option value="not">${R?'Not counted':'Without this tag'}</option>${R?'':'<option value="none">With no tags at all</option>'}</select></label><button class="b" id="tag-all" ${n?'':'disabled'}>${R?'Count':'Tag'} all shown (${n})</button><button class="b" id="untag-all" ${n?'':'disabled'}>${R?'Uncount':'Untag'} all shown</button>`:'')+
+ `<div class="tagrow"><span class="lbx">Your tags</span><div id="tags">${ts.map(t=>`<button class="tagb" data-tag="${E(t.name)}" aria-pressed="${!role&&t.name===tag}" title="Edit the tag ${E(t.name)}" style="--k:${E(t.color)}"><i class="sw"></i>${E(t.name)} <span>${t.count}</span></button>`).join('')}<form id="tag-form"><input class="in" id="new-tag" placeholder="New tag name" aria-label="New tag name" autocomplete="off"><button class="b" id="new-tag-go">Create tag</button></form></div></div>`;
+ $('#new-tag').value=val;if(foc==='new-tag'||foc==='tag-pick')$('#'+foc).focus();const f=$('#tag-filter');if(f){if(role&&tagFilter==='none')tagFilter='all';f.value=tagFilter}$('#tag-form').onsubmit=e=>{e.preventDefault();const i=$('#new-tag'),v=i.value;if(!v.trim())return i.focus();i.value='';i.blur();makeTag(v)}}
+function makeTag(v){const had=st.tags().length,nt=st.createTag(v);if(!nt)return toast('That name has no usable characters. Try letters or numbers.',{err:1});role=null;tag=nt;refresh();toast(st.tags().length===had?'Picked the existing tag '+nt+'.':`Created “${nt}”. Now click cards to add it.`)}
+function pickTag(v){const k=v.slice(2);if(v[0]==='n')return makeTag(k);if(v[0]==='r')role=k;else{role=null;tag=k}refresh();$('#tag-pick').focus()}
+function openPick(btn){const m=menu(btn,'<form><input class="in" id="pick-q" placeholder="Find or create a tag" aria-label="Find or create a tag" autocomplete="off" style="width:100%"></form><div id="pick-list"></div>',null);if(!m)return;m.classList.add('picker');const q=m.querySelector('input'),box=m.querySelector('#pick-list'),cs=st.cards();
+ const counts=new Map(Cube.ROLES.map(x=>[x.key,cs.filter(c=>Cube.countsAs(c,x.key)).length]));
+ const draw=()=>{const s=q.value.trim().toLowerCase(),hit=t=>t.toLowerCase().includes(s),ts=st.tags().filter(t=>hit(t.name)&&(t.count||!isRoleTag(t.name))),rs=Cube.ROLES.filter(x=>hit(x.name)||hit(x.key));
+  box.innerHTML=(ts.length?'<div class="lab">Your tags</div>'+ts.map(t=>`<button class="mi" data-v="t:${E(t.name)}" ${!role&&t.name===tag?'aria-selected="true"':''}><i class="sw" style="--k:${E(t.color)}"></i><span class="nm">${E(t.name)}</span><span class="dim">${t.count}</span></button>`).join(''):'')+
+  (rs.length?'<div class="lab">What the metrics count</div>'+rs.map(x=>`<button class="mi" data-v="r:${x.key}" ${role===x.key?'aria-selected="true"':''}><i class="sw" style="--k:${ROLECOL}"></i><span class="nm">${E(x.name)}</span><span class="dim">${counts.get(x.key)}</span></button>`).join(''):'')+
+  (s&&!st.tags().some(t=>t.name.toLowerCase()===s)?`<button class="mi" data-v="n:${E(q.value.trim())}">${ic('plus')}<span class="nm">Create tag “${E(q.value.trim())}”</span></button>`:'')};
+ draw();q.oninput=draw;m.addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){const v=b.dataset.v;closeMenu();pickTag(v)}});m.querySelector('form').onsubmit=e=>{e.preventDefault();const b=q.value.trim()&&box.querySelector('[data-v]');if(b){const v=b.dataset.v;closeMenu();pickTag(v)}};
+ m.addEventListener('keydown',e=>{if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;e.preventDefault();const a=[q,...box.querySelectorAll('.mi')],i=a.indexOf(document.activeElement);a[(i+(e.key==='ArrowDown'?1:-1)+a.length)%a.length].focus()});q.focus()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-edit-role]');if(b){role=b.dataset.editRole;tagFilter='all';prefs.board='mainboard';go('tag')}});
 $('#tagbar').addEventListener('change',e=>{if(e.target.id==='tag-filter'){tagFilter=e.target.value;refresh()}});
 $('#tagbar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const cur=st.tags().find(t=>t.name===tag);
- if(b.dataset.tag!=null){tag=b.dataset.tag;refresh();const x=$$('#tags button').find(y=>y.dataset.tag===tag);x&&x.focus()}
- else if(b.id==='tag-all')done(st.tag(visible().map(c=>c.uid),tag),'They all have that tag already.');else if(b.id==='untag-all')done(st.untag(visible().map(c=>c.uid),tag),'None of these have that tag.');
+ if(b.id==='tag-pick')return openPick(b);
+ if(b.dataset.tag!=null){role=null;tag=b.dataset.tag;refresh();const x=$$('#tags button').find(y=>y.dataset.tag===tag);x&&x.focus()}
+ else if(b.id==='tag-all')done(setPicked(visible().map(c=>c.uid),true),role?'They all count already.':'They all have that tag already.');else if(b.id==='untag-all')done(setPicked(visible().map(c=>c.uid),false),role?'None of these count.':'None of these have that tag.');
  else if(b.id==='tag-ren'){const m=menu(b,`<form><input class="in" aria-label="New name for the tag" value="${E(tag)}"><button class="b pri">Rename</button></form>`,v=>{const old=tag;if(v===old)return;tag=v.replace(/[;,"\n]/g,' ').replace(/\s+/g,' ').trim();if(!tag){tag=old;return toast('That name has no usable characters.',{err:1})}st.renameTag(old,tag);toast(label(),{undo:1})});m&&m.querySelector('input').select()}
  else if(b.id==='tag-col')menu(b,Cube.TAG_PALETTE.map((c,i)=>`<button class="mi" data-v="${c}" ${cur.color===c?'aria-selected="true"':''}><i class="sw" style="--k:${c};width:22px;height:16px"></i>${['Red','Orange','Yellow','Green','Teal','Blue','Indigo','Pink','Brown','Gray'][i]}</button>`).join(''),c=>{st.setTagColor(tag,c)});
  else if(b.id==='tag-del'){const t=tag,go=()=>{st.deleteTag(t);toast(label(),{undo:1})};cur.count?confirmDlg(`Delete the tag “${t}”?`,`It comes off ${P(cur.count)}. The cards stay in the cube, and you can undo this.`,'Delete tag',go):go()}});
@@ -675,15 +699,15 @@ const M={
   html:X=>{const g=X.m.gold,all=[...g.byPair.flatMap(x=>x.cards),...g.threePlus],lo=g.byPair.filter(x=>x.count===g.min),hi=g.byPair.filter(x=>x.count===g.max);return `<div class="stats">${stat(X,X.f(g.total,X.m.n),X.pct?g.total+' gold cards':'gold cards',all,'Gold cards')}${stat(X,one(g.avg),'average per pair')}${stat(X,g.min,'fewest: '+lo.map(x=>x.name).join(', '),lo.flatMap(x=>x.cards))}${stat(X,g.max,'most: '+hi.map(x=>x.name).join(', '),hi.flatMap(x=>x.cards))}</div>${pairRows(X,[...g.byPair,{pair:'',name:'Three or more',count:g.threePlus.length,cards:g.threePlus}],x=>[[x.cards.filter(Cube.isCreature),'creatures',''],[x.cards.filter(c=>!Cube.isCreature(c)),'noncreatures','t']],1)}`}},
  removal:{scale:(m,p)=>{const r=m.removal;return [Math.max(...r.byCost.map(x=>x.count))/(p?Math.max(1,r.count)/100:1),Math.max(...r.hits.map(x=>x.count))/(p?Math.max(1,r.all)/100:1),p?Math.max(...r.byColor.map(x=>x.count/Math.max(1,(m.curve.find(c=>c.key===x.key)||{}).total)*100)):Math.max(...r.byColor.map(x=>x.count))]},
   head:m=>`${m.removal.count} cards, average cost ${m.removal.avgCost.toFixed(1)}`,
-  html:X=>{const r=X.m.removal,main=r.cards.filter(x=>x.info.main),g=f=>main.filter(f).map(x=>x.card),bk=[c=>c<=1,c=>c>1&&c<=2,c=>c>2&&c<=3,c=>c>3&&c<=4,c=>c>4],cs=X.cards.filter(c=>c.ot.includes('counterspell')||!c.ot.length&&/counter target[^.]*spell/i.test(c.text)),st2=(n,l,c)=>stat(X,X.pct?X.f(n,r.count):n,l+(X.pct?` (${n})`:''),c,l);return NOTE('Removal is detected automatically from card data. If a card is wrong, tag it <code>removal</code> to count it or <code>not:removal</code> to leave it out.')+
+  html:X=>{const r=X.m.removal,main=r.cards.filter(x=>x.info.main),g=f=>main.filter(f).map(x=>x.card),bk=[c=>c<=1,c=>c>1&&c<=2,c=>c>2&&c<=3,c=>c>3&&c<=4,c=>c>4],cs=X.cards.filter(c=>c.ot.includes('counterspell')||!c.ot.length&&/counter target[^.]*spell/i.test(c.text)),st2=(n,l,c)=>stat(X,X.pct?X.f(n,r.count):n,l+(X.pct?` (${n})`:''),c,l);return NOTE('Removal is detected automatically from card data. If a card is wrong, <button class="lk" data-edit-role="removal">correct it in Tag cards</button>.')+
   `<div class="stats">${stat(X,X.pct?one(r.pct)+'%':r.count,X.pct?`of nonland cards (${r.count})`:'cards that remove creatures or planeswalkers',g(()=>1),'Creature and planeswalker removal')}${X.pct?'':stat(X,one(r.pct)+'%','of nonland cards')}${stat(X,r.avgCost.toFixed(2),'average mana value')}${stat(X,one(r.per45),'per 45-card draft pool')}</div>
   <div class="stats">${st2(r.instant,'at instant speed',g(x=>x.info.instant))}${st2(r.sweepers,'sweepers',g(x=>x.info.sweeper))}${st2(r.restricted,'with a restriction',g(x=>x.info.restricted))}${st2(r.onBody,'on a creature',g(x=>x.info.onBody))}${st2(r.damage,'deal damage',g(x=>x.info.damage))}${stat(X,r.counterspells,'counterspells (not in the total)',cs,'Counterspells')}</div>
   <div class="two"><div><h3>What it costs</h3><div class="vc" style="--vh:170px">${r.byCost.map((b,i)=>`<div>${b.count?`<em>${X.f(b.count,r.count)}</em><button class="s top" style="--k:#c9cacc;height:${X.v(b.count,r.count)/X.max[0]*82}%" data-d="${dr('Removal at mana value '+b.label,g(x=>bk[i](x.card.cmc)),X.foreign)}" data-tip="Mana value ${b.label}: ${P(b.count)}" aria-label="Mana value ${b.label}: ${P(b.count)}"></button>`:''}</div>`).join('')}</div><div class="vx">${r.byCost.map(b=>`<span>${b.label}</span>`).join('')}</div></div>
   <div><h3>What it can hit</h3><div class="rows">${r.hits.map(h=>`<span class="nm">${h.type[0].toUpperCase()+h.type.slice(1)}s</span><div class="trk">${S(X,h.count,r.all,X.max[1],'#c9cacc','','Can hit '+h.type+'s',r.cards.filter(x=>x.info.hits.includes(h.type)).map(x=>x.card))}</div>${val(X,h.count,r.all)}`).join('')}</div><p class="sm dim" style="margin-top:10px">Includes ${r.all-r.count} cards that only hit artifacts, enchantments or lands.</p></div>
   <div style="grid-column:1/-1"><h3>By color${X.pct?' <span class="dim sm" style="font:400 13px var(--ui)">share of that color’s nonland cards</span>':''}</h3><div class="rows">${r.byColor.map(c=>{const d=(X.m.curve.find(z=>z.key===c.key)||{}).total;return `<span class="nm">${swK(c.key)}${c.name}</span><div class="trk">${S(X,c.count,d,X.max[2],`var(--${c.key})`,'',c.name+' removal',g(x=>Cube.letter(x.card)===c.key))}</div>${val(X,c.count,d,c.count?'average cost '+one(c.avgCost):' ')}`}).join('')}</div></div></div>`}},
  archetypes:{scale:(m,p)=>[Math.max(...m.archetypes.map(a=>Math.max(a.enablers.length,a.payoffs.length)))/(p?m.n/100:1)],head:m=>{const n=m.archetypes.filter(a=>a.note).length;return n?n+' look unbalanced':'All look supported'},
-  html:X=>{const n=X.m.n,mx=X.max[0];return NOTE('Roles are detected automatically from card data. To correct a card, give it a tag such as <code>reanimator:enabler</code> to count it or <code>not:reanimator:payoff</code> to leave it out.')+`<div class="bfly"><span></span><span class="hd l"><span><i class="sw" style="--k:var(--ac);display:inline-block"></i> Enablers</span></span><span class="hd r"><span><i class="sw" style="--k:#e3ddcf;display:inline-block"></i> Payoffs</span></span><span class="nt"></span>
-  ${X.m.archetypes.map(a=>{const e=a.enablers.length,p=a.payoffs.length,w=(x)=>`calc((100% - 52px) * ${X.v(x,n)/mx})`,b=(x,k,l,c)=>x?`<button class="s" style="--k:${k};width:${w(x)}" data-d="${dr(a.name+': '+l,c,X.foreign)}" data-tip="${E(l)}: ${x}" aria-label="${E(a.name+', '+l)}: ${x}"></button>`:'';return `<span class="nm">${a.name} ${a.topColors.length?pairSw(a.topColors.join('')):''}<small>${a.targets?`<button class="lk" data-d="${dr(a.name+': '+a.targetLabel,a.targets,X.foreign)}">${a.targets.length} big targets</button>`:a.both?a.both+' do both':''}</small></span><div class="l">${b(e,'var(--ac)',a.enablerLabel,a.enablers)}<span>${X.f(e,n)}</span></div><div class="r">${b(p,'#e3ddcf',a.payoffLabel,a.payoffs)}<span>${X.f(p,n)}</span></div><span class="nt">${a.note?'<span style="color:var(--ink)">'+a.note+'</span>. ':''}${E(a.enablerLabel)}; ${E(a.payoffLabel[0].toLowerCase()+a.payoffLabel.slice(1))}</span>`}).join('')}</div>`}}
+  html:X=>{const n=X.m.n,mx=X.max[0];return NOTE('Roles are detected automatically from card data. A card in the wrong place? <button class="lk" data-edit-role="reanimator:enabler">Correct it in Tag cards</button>, where you can pick any archetype.')+`<div class="bfly"><span></span><span class="hd l"><span><i class="sw" style="--k:var(--ac);display:inline-block"></i> Enablers</span></span><span class="hd r"><span><i class="sw" style="--k:#e3ddcf;display:inline-block"></i> Payoffs</span></span><span class="nt"></span>
+  ${X.m.archetypes.map(a=>{const e=a.enablers.length,p=a.payoffs.length,w=(x)=>`calc((100% - 52px) * ${X.v(x,n)/mx})`,b=(x,k,l,c)=>x?`<button class="s" style="--k:${k};width:${w(x)}" data-d="${dr(a.name+': '+l,c,X.foreign)}" data-tip="${E(l)}: ${x}" aria-label="${E(a.name+', '+l)}: ${x}"></button>`:'';return `<span class="nm">${a.name} ${a.topColors.length?pairSw(a.topColors.join('')):''}<small>${a.targets?`<button class="lk" data-d="${dr(a.name+': '+a.targetLabel,a.targets,X.foreign)}">${a.targets.length} big targets</button>`:a.both?a.both+' do both':''}</small>${X.pct||X.foreign?'':`<small>Edit <button class="lk" data-edit-role="${a.id}:enabler" aria-label="Edit ${E(a.name)} enablers">enablers</button> or <button class="lk" data-edit-role="${a.id}:payoff" aria-label="Edit ${E(a.name)} payoffs">payoffs</button></small>`}</span><div class="l">${b(e,'var(--ac)',a.enablerLabel,a.enablers)}<span>${X.f(e,n)}</span></div><div class="r">${b(p,'#e3ddcf',a.payoffLabel,a.payoffs)}<span>${X.f(p,n)}</span></div><span class="nt">${a.note?'<span style="color:var(--ink)">'+a.note+'</span>. ':''}${E(a.enablerLabel)}; ${E(a.payoffLabel[0].toLowerCase()+a.payoffLabel.slice(1))}</span>`}).join('')}</div>`}}
 };
 function pairRows(X,ps,split,avgLine){return `<div class="rows">${ps.map(x=>`<span class="nm">${x.pair?pairSw(x.pair):'<i class="sw" style="--k:var(--M)"></i>'}${x.name}</span><div class="trk">${split(x).map(([cs,l,t])=>S(X,cs.length,X.m.n,X.max[0],'#c9cacc',t,x.name+', '+l,cs)).join('')}</div>${val(X,x.count,X.m.n)}`).join('')}</div>`+(avgLine?'<div class="leg" style="margin-top:14px"><span><i style="--k:#c9cacc"></i>Creatures</span><span><i class="t" style="--k:#c9cacc"></i>Noncreatures</span></div>':'')}
 function drawMetrics(){const cards=st.cards(),m=Cube.metrics(cards);drills=[];const was=pend&&pend.total&&!st.live?Cube.metrics(st.state.base.mainboard):null;
