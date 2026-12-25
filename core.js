@@ -124,9 +124,10 @@ function removalInfo(c) {
 /* ---------- archetypes ---------- */
 const small = n => c => c.cmc <= n;
 const IS = c => /Instant|Sorcery/.test(c.type);
+const TO_YARD = /search your library for [^.]*?cards?[^.]*?(,|and) put (that card|it|them|those cards) into your graveyard/i; // Entomb, Buried Alive
 const ARCHETYPES = [
-  { id: 'reanimator', name: 'Reanimator', enablerLabel: 'Discard outlets and self-mill', payoffLabel: 'Reanimation spells', targetLabel: 'Big targets (mana value 6+)',
-    e: c => has(c, 'discard-outlet', 'loot', 'rummage', 'mulch') || /discard (a|two|your) (card|cards|hand)|then discard/i.test(plain(c)) && !c.ot.length,
+  { id: 'reanimator', name: 'Reanimator', enablerLabel: 'Discard, self-mill and Entomb effects', payoffLabel: 'Reanimation spells', targetLabel: 'Big targets (mana value 6+)',
+    e: c => has(c, 'discard-outlet', 'loot', 'rummage', 'mulch') || has(c, 'mill-self') && !has(c, 'surveil') || TO_YARD.test(plain(c)) || /discard (a|two|your) (card|cards|hand)|then discard/i.test(plain(c)) && !c.ot.length,
     p: c => has(c, 'reanimate-creature', 'mass-reanimation', 'temporary-reanimation') && !has(c, 'reanimate-self') || !c.ot.length && /return target creature card[^.]*graveyard to the battlefield|put target creature card[^.]*graveyard onto the battlefield/i.test(c.text),
     t: c => isCreature(c) && c.cmc >= 6 },
   { id: 'sacrifice', name: 'Sacrifice', enablerLabel: 'Sacrifice outlets and fodder', payoffLabel: 'Death and sacrifice payoffs',
@@ -148,7 +149,7 @@ const ARCHETYPES = [
     e: c => has(c, 'extra-land', 'play-additional-land', 'land-ramp', 'fetchland', 'recursion-land', 'multi-land-ramp'),
     p: c => has(c, 'landfall', 'land-count-matters', 'lands-in-graveyard-matter', 'synergy-forest') || /landfall/i.test(c.text) },
   { id: 'graveyard', name: 'Graveyard', enablerLabel: 'Graveyard fuel', payoffLabel: 'Graveyard payoffs',
-    e: c => has(c, 'mill-self', 'graveyard-fuel', 'surveil', 'mulch', 'loot', 'rummage'),
+    e: c => has(c, 'mill-self', 'graveyard-fuel', 'surveil', 'mulch', 'loot', 'rummage') || TO_YARD.test(plain(c)),
     p: c => has(c, 'cards-in-graveyard-matter', 'card-types-in-graveyard-matter', 'delve', 'castable-from-graveyard', 'activate-from-graveyard', 'lhurgoyf', 'gives-castable-from-graveyard') },
   { id: 'ramp', name: 'Ramp', enablerLabel: 'Mana acceleration', payoffLabel: 'Top end (mana value 6+)',
     e: c => !isLand(c) && c.cmc <= 4 && !has(c, 'donate-rampant-growth') && (has(c, 'mana-dork', 'ramp', 'land-ramp', 'mana-rock', 'adds-multiple-mana') || !c.ot.length && /add \{|search your library for (a|up to two) basic land/i.test(c.text)),
@@ -337,7 +338,20 @@ async function autocomplete(q) { if (String(q).trim().length < 2) return []; if 
 /* ---------- store ---------- */
 let S = null, past = [], future = [], subs = [], seq = 0, storageOk = true;
 const boardsCopy = () => { const o = {}; for (const b in S.boards) o[b] = S.boards[b]; return o; };
-function emit(why) { save(); subs.slice().forEach(f => f(why)); }
+function emit(why) { save(); subs.slice().forEach(f => f(why)); if (why !== 'tags') learnTags(); }
+/* Cards added by name arrive without Scryfall Tagger tags, which removal and archetype detection rely on. tags.js holds the ones
+   this engine uses, for every card. Filled in place, so undo steps that share the card objects get them too. */
+let tagFile = null; const noTags = new Set();
+function loadTagFile() { return tagFile || (tagFile = new Promise((ok, no) => { if (root.CUBE_TAGS) return ok(root.CUBE_TAGS); if (IO || typeof document === 'undefined') return ok(null); const el = document.createElement('script'); el.src = 'tags.js?v=' + (root.CUBE_TAGS_V || '1'); el.onload = () => ok(root.CUBE_TAGS || null); el.onerror = () => { el.remove(); tagFile = null; no(new Error('tags.js did not load')); }; document.head.appendChild(el); })); }
+async function learnTags() {
+  const need = () => [...new Set([...everyCard(), ...Object.values(S.base).flat(), ...past.concat(future).flatMap(x => Object.values(x.boards).flat())])].filter(c => !c.ot.length && isUuid(c.oid) && !noTags.has(c.oid));
+  if (!need().length) return 0; let f; try { f = await loadTagFile(); } catch (e) { return 0; } if (!f) return 0;
+  let n = 0; need().forEach(c => { const x = f.c[c.oid.replace(/-/g, '')], ot = otCache[c.oid] || (x && x.split(' ').map(i => f.t[parseInt(i, 36)])); if (ot && ot.length) { otCache[c.oid] = ot; c.ot = ot; n++; } else noTags.add(c.oid); });
+  if (n) emit('tags'); return n;
+}
+/* One untouched copy of the saved work, taken the first time a new version of the site opens it. */
+const SAFE = KEY + ':safety', BUILD = '2026-12-24b';
+function keepSafety(text) { try { const o = JSON.parse(localStorage.getItem(SAFE) || 'null'); if (o && o.build === BUILD) return; localStorage.setItem(SAFE, JSON.stringify({ build: BUILD, at: Date.now(), text })); localStorage.setItem(KEY, text); } catch (e) { try { localStorage.removeItem(SAFE); } catch (e2) { /* storage is off */ } } }
 function save() { S.savedAt = Date.now(); if (IO) IO.save(S); try { localStorage.setItem(KEY, JSON.stringify(S)); storageOk = true; } catch (e) { storageOk = false; } }
 function begin(label) { past.push({ label, boards: boardsCopy(), tagDefs: S.tagDefs }); if (past.length > 200) past.shift(); future = []; }
 function swapState(from, to) { const x = from.pop(); if (!x) return null; to.push({ label: x.label, boards: boardsCopy(), tagDefs: S.tagDefs }); S.boards = x.boards; S.tagDefs = x.tagDefs; emit('undo'); return x.label; }
@@ -419,12 +433,17 @@ const store = {
 
   /* Startup: saved work, or the snapshot built into the page. */
   init(snapshot) {
-    let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* none */ }
+    let saved = null; try { const t = localStorage.getItem(KEY); saved = JSON.parse(t); if (!IO && saved && saved.boards && saved.base) keepSafety(t); } catch (e) { /* none */ }
     if (IO && IO.stored && (!saved || (IO.stored.savedAt || 0) > (saved.savedAt || 0))) saved = IO.stored;
     if (saved && saved.boards && saved.base) { S = saved; S.tagDefs = S.tagDefs || {}; S.appliedInbox = S.appliedInbox || []; everyCard().forEach(c => c.ot.length && (otCache[c.oid] = c.ot)); }
     else load(normalizeCube(snapshot));
-    past = []; future = []; return S;
+    past = []; future = []; learnTags();
+    // the same site open in two tabs: take the newer save instead of overwriting it
+    if (!IO && typeof window !== 'undefined' && window.addEventListener) window.addEventListener('storage', e => { if (e.key !== KEY || !e.newValue) return; try { const x = JSON.parse(e.newValue); if (x && x.boards && x.base && (x.savedAt || 0) > (S.savedAt || 0)) store.replaceState(x); } catch (err) { /* ignore a half-written copy */ } });
+    return S;
   },
+  safety() { try { const o = JSON.parse(localStorage.getItem(SAFE)); return o ? { at: o.at, text: o.text } : null; } catch (e) { return null; } },
+  learnTags: () => learnTags(),
   /* Another tab or device saved a newer copy. */
   replaceState(x) { S = x; S.tagDefs = S.tagDefs || {}; S.appliedInbox = S.appliedInbox || []; past = []; future = []; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* db holds it */ } subs.slice().forEach(f => f('load')); },
   /* Read the live cube. Local edits are kept: they are replayed on top of the fresh copy. */
