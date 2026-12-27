@@ -257,6 +257,24 @@ button.stat{cursor:pointer}button.stat:hover b{color:var(--ac)}button.stat span{
 .err{color:var(--bad)}
 .spin{width:14px;height:14px;border:2px solid #0005;border-top-color:currentColor;border-radius:50%;animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(1turn)}}
 
+/* draft */
+.dset{padding:22px 16px 40px;display:grid;gap:26px}.dgo h2,.dbar h2{font-size:26px}.dgo>p{max-width:75ch;margin:4px 0 14px}
+.dopts{display:flex;flex-wrap:wrap;gap:10px 18px;margin-bottom:10px}.dopts label,.chkl{display:flex;align-items:center;gap:7px;color:var(--dim)}.dopts .in{color:var(--ink)}
+.b.big1{height:40px;padding:0 22px;font-size:16px}
+.ln2{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-bottom:12px}.ln2 h3{font-size:20px}.ln3{display:flex;align-items:center;gap:8px}
+.dpack{display:flex;flex-wrap:wrap;gap:8px}.dpack .card{width:var(--dw);--strip:24px}.dpack .card[role=img]{cursor:default}
+#d-pack{min-height:calc(var(--dw)*1.3934)}#d-pack .card[aria-selected=true]{transform:translateY(-4px)}#d-pack .card[aria-selected=true]::after{box-shadow:inset 0 0 0 5px var(--ac);background:none}
+.dpk{padding:0 16px 40px}.dbar{position:sticky;top:0;z-index:9;display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;padding:10px 0;background:var(--bg)}
+#d-take{min-width:150px;max-width:300px;height:36px;overflow:hidden;text-overflow:ellipsis;display:block}
+.dgone{background:var(--panel);border-radius:7px;padding:8px 12px;margin:0 0 10px}.hv{text-decoration:underline;text-decoration-color:#6b6e74;text-underline-offset:3px;cursor:default}
+.dpool{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}.cd{display:inline-flex;align-items:center;gap:5px}
+.dpiles{display:flex;gap:10px;overflow-x:auto;padding-bottom:10px;--cw:118px;--strip:19px;scrollbar-width:thin;scrollbar-color:#4a4c52 transparent}.dpiles section{width:var(--cw);flex:none}.dh{font-weight:600;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dpiles .card[role=img]{cursor:default}
+.dhd{font-size:18px;margin:18px 0 8px}.dhd span{font:400 14px var(--ui)}.dnum b{font:800 24px var(--hd)}
+.dbas{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}.bas{display:inline-flex;align-items:center;gap:6px}.bas b{min-width:18px;text-align:center}.bas .b.sq{height:28px;width:28px;font-size:16px}
+.hnd{--dw:168px;min-height:120px}.ply{--dw:124px}
+.dtab{border-top:1px solid var(--line)}.drow{display:grid;grid-template-columns:60px minmax(130px,200px) minmax(120px,1fr) minmax(0,300px) auto;gap:14px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.dopen{padding:14px 0;border-bottom:1px solid var(--line)}
+#dhover{position:fixed;z-index:60;display:flex;gap:8px;pointer-events:none;filter:drop-shadow(0 8px 24px #000c)}#dhover .card{width:270px}
+
 /* commands and sync */
 .doc{max-width:1240px;margin:0 auto;padding:26px 28px 60px}
 .doc h2{font-size:28px}.doc h3{font-size:20px;margin:0 0 8px}.doc .lead{color:var(--dim);margin:4px 0 18px;max-width:75ch}
@@ -287,6 +305,7 @@ details summary{cursor:pointer;font-weight:500}
  .bfly{grid-template-columns:max-content 1fr 1fr}.bfly .nt{display:none}.doc{padding:20px 16px 60px}
 }
 @media (max-width:700px){
+ .drow{grid-template-columns:44px 1fr auto}.drow>.dim,.drow>span:nth-child(3){grid-column:2/-1}.dbar{position:static}#d-take{position:fixed;left:12px;right:12px;bottom:12px;max-width:none;width:calc(100% - 24px);height:46px;z-index:20;box-shadow:0 6px 20px #000b}#d-take:disabled{opacity:1;background:var(--raise);color:var(--dim)}.dpk{padding-bottom:80px}.hnd{--dw:30%}
  #top h1{display:none}#top .grp{margin-right:auto}
  .bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:6px 10px}.bar>*{flex:none}#tagbar,#cmpbar{flex-wrap:wrap;overflow:visible}#tags{flex-wrap:nowrap;flex:1 1 0}.tagrow{width:100%}#tags>*{flex:none}
  #tagbar .how{flex:1 1 100%;white-space:normal}#tag-form{flex:none}
@@ -305,7 +324,7 @@ details summary{cursor:pointer;font-weight:500}
  <header id="top">
   <h1 id="cname"></h1>
   <nav id="tabs" aria-label="Views">
-   <button data-view="cube">Cube</button><button data-view="metrics">Metrics</button><button data-view="compare">Compare</button><button data-view="tag">Tag cards</button><button data-view="commands">Commands</button>
+   <button data-view="cube">Cube</button><button data-view="metrics">Metrics</button><button data-view="compare">Compare</button><button data-view="tag">Tag cards</button><button data-view="draft">Draft</button><button data-view="commands">Commands</button>
   </nav>
   <div class="srch" id="srch"><input class="in" id="search" type="text" placeholder="Search cards" aria-label="Search cards" autocomplete="off" spellcheck="false"><button class="b q sq" id="search-help" aria-label="Search help" title="Search help"></button></div>
   <div class="grp"><button class="b q sq" id="undo" aria-label="Undo"></button><button class="b q sq" id="redo" aria-label="Redo"></button></div>
@@ -337,7 +356,8 @@ details summary{cursor:pointer;font-weight:500}
 <div id="float" hidden></div><div id="tip" hidden></div>
 <dialog id="dlg"></dialog>
 <script src="snapshot.js"></script>
-<script src="core.js?v=my2lu5pb"></script>
+<script src="core.js?v=my6gi2nm"></script>
+<script src="draft.js?v=my6gi2nm"></script>
 <script>
 'use strict';
 Cube.store.init(window.CUBE_SNAPSHOT); Cube.imageFallback();
@@ -365,7 +385,7 @@ let pairs=new Set(),hold=false;
 function together(a,b){hold=true;const n0=st.history().length;a();b();hold=false;const n=st.history().length;if(n===n0+2)pairs.add(n);refresh()}
 /* Which cube is on screen: with the edits not uploaded yet (the default), or as it is on Cube Cobra now. */
 let showLive=false,pend=null,chg={in:new Set(),out:new Set()};
-const canLive=()=>['cube','metrics','compare'].includes(V());
+const canLive=()=>['cube','metrics','compare'].includes(V())||V()==='draft'&&!Draft.active();
 function setLive(on){if(showLive===on)return;showLive=on;closeDrawer();closeMenu();refresh();prune();drawSelbar();if(!work.hidden)drawRail()}
 function pickCube(){pend=st.diff();if(!pend.total)showLive=false;st.showLive(showLive&&canLive());chg={in:new Set([...pend.added,...pend.moved].map(x=>x.card.uid)),out:new Set([...pend.removed,...pend.moved].map(x=>x.card.uid))}}
 function paused(){toast('This is the cube on Cube Cobra, so editing is paused.',{err:1,act:['Show my changes',()=>setLive(false)]})}
@@ -611,6 +631,7 @@ work.addEventListener('click',e=>{const a=e.target.closest('[data-all]');if(a){c
 addEventListener('keydown',e=>{const inText=e.target.matches&&e.target.matches('input,textarea,select'),k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
  if(e.key==='Escape'){if(menuEl){e.preventDefault();closeMenu(true);return}if(drag||box||paint){const p=paint;endAll();if(p)drawWork();syncSel();return}if(dlg.open)return;if(!$('#drawer').hidden){closeDrawer();return}if(inText){e.target.blur();return}clearSel();return}
  if(dlg.open)return;
+ if(V()==='draft'&&!inText&&Draft.key(e))return;
  if(mod&&k==='z'&&!inText){e.preventDefault();e.shiftKey?redo():undo();return}if(mod&&k==='y'&&!inText){e.preventDefault();redo();return}
  if(inText)return;
  if(k==='/'){e.preventDefault();$('#search').focus();$('#search').select();return}
@@ -800,13 +821,14 @@ function drawBars(){const v=V();$('#tagbar').hidden=v!=='tag';$('#cmpbar').hidde
  $('#board').innerHTML=Object.keys(st.boards()).map(b=>`<option value="${E(b)}">${E(Cube.BOARD_NAMES[b]||b)} (${st.cards(b).length})</option>`).join('');$('#board').value=prefs.board;$$('#viewsw button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lay===prefs.lay))}
 const railOn2=()=>innerWidth>=1000;
 function drawTop(){$('#cname').textContent=st.state.name;document.title=st.state.name;const u=$('#undo'),r=$('#redo');u.disabled=!st.canUndo();r.disabled=!st.canRedo();u.title=st.canUndo()?'Undo: '+st.undoLabel()+' (Ctrl+Z)':'Nothing to undo';r.title='Redo (Ctrl+Shift+Z)';const n=st.diff().total;$('#sync-txt').innerHTML=n?`${P(n,'change')}<span class="lbl2"> to upload</span>`:'Up to date';$('#sync-state').classList.toggle('dirty',!!n);
- const why=!n?'You have no edits waiting, so both are the same':!canLive()?'This page always works on your edits':'';$$('#which button').forEach(b=>{const l=b.dataset.live==='1';b.disabled=!!why;b.setAttribute('aria-pressed',l===st.live);b.title=why||(l?'Your cube as it is on Cube Cobra now':'Your cube as if your edits were already uploaded')});$$('[data-view]').forEach(b=>b.dataset.view===V()?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'))}
+ const why=!n?'You have no edits waiting, so both are the same':!canLive()?V()==='draft'?'This draft keeps the cards it started with':'This page always works on your edits':'';$$('#which button').forEach(b=>{const l=b.dataset.live==='1';b.disabled=!!why;b.setAttribute('aria-pressed',l===st.live);b.title=why||(l?'Your cube as it is on Cube Cobra now':'Your cube as if your edits were already uploaded')});if(V()==='draft'){u.disabled=r.disabled=true;u.title=r.title='Cube edits cannot be undone from the Draft tab'}$$('[data-view]').forEach(b=>b.dataset.view===V()?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'))}
+window.refreshTop=()=>{pickCube();drawTop();drawStrips()};
 function refresh(){savePrefs();pickCube();if(!st.boards()[prefs.board])prefs.board='mainboard';drawTop();drawStrips();const cards=isCards();work.hidden=!cards;page.hidden=cards;$('#rail').hidden=!cards;drawBars();
- if(cards){page.innerHTML='';drawTray();drawWork();drawRail()}else{work.replaceChildren();$('#tray-c').replaceChildren();$('#tray').hidden=true;const y=page.scrollTop;({metrics:drawMetrics,compare:drawCmpPage,commands:drawCommands,sync:drawSync})[V()]();page.scrollTop=y}
+ if(cards){page.innerHTML='';drawTray();drawWork();drawRail()}else{work.replaceChildren();$('#tray-c').replaceChildren();$('#tray').hidden=true;const y=page.scrollTop;({metrics:drawMetrics,compare:drawCmpPage,commands:drawCommands,sync:drawSync,draft:Draft.show})[V()]();page.scrollTop=y}
  if(cards&&!cmp.cur&&V()==='compare')drawCmpPage();drawSelbar();flo.hidden=true;if(dlg.open&&dlgCard)drawDet()}
-function go(v){if(v!==V()){$('#toasts').replaceChildren();closeDrawer();page.scrollTop=0;cmp.err='';syncMsg='';if(pinned&&pinned.foreign)pinned=null;if(shown&&shown.foreign)shown=null;if(v==='tag')sel.clear()}closeDrawer();prefs.view=v;tip.hidden=true;refresh()}
+function go(v){if(v!==V()){$('#toasts').replaceChildren();closeDrawer();page.scrollTop=0;cmp.err='';syncMsg='';if(pinned&&pinned.foreign)pinned=null;if(shown&&shown.foreign)shown=null;if(v==='tag')sel.clear()}closeDrawer();prefs.view=v;tip.hidden=true;Draft.hide();refresh()}
 let wide0=innerWidth>=1000;addEventListener('resize',()=>{const w=innerWidth>=1000;if(w!==wide0){wide0=w;refresh()}});
-if(!['cube','metrics','compare','tag','commands','sync'].includes(prefs.view))prefs.view='cube';
+if(!['cube','metrics','compare','tag','draft','commands','sync'].includes(prefs.view))prefs.view='cube';Draft.wire();
 refresh();
 const pollInbox=()=>{if(document.hidden||inbox||inboxText)return;Cube.checkInbox().then(x=>{if(x&&!inbox&&!inboxText){inbox=x;drawStrips()}})};pollInbox();setInterval(pollInbox,60000);
 /* Pick up changes made on Cube Cobra (such as your own CSV upload) on load and on coming back to this tab. */
