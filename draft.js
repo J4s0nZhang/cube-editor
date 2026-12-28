@@ -24,7 +24,7 @@ function create(cube, o) {
 /* Who sits at the table. Power bots take strong cards in their colors. Synergy bots start with a favorite archetype and build around it.
    Mixed: just over half are synergy bots. Seat 0 is you. */
 function cast(d, mode, rnd) {
-  const n = d.seats - 1, syn = mode === 'synergy' ? n : mode === 'power' ? 0 : Math.ceil(n * 0.55), K = know(d), min = 5;
+  const n = d.seats - 1, syn = mode === 'synergy' ? n : mode === 'power' ? 0 : mode === 'even' ? Math.round(n / 2) : Math.ceil(n * 0.55), K = know(d), min = 5;
   const ok = K.roles.keys.map((k, i) => i).filter(i => i % 2 === 0 && K.roles.n[i] >= min && K.roles.n[i + 1] >= min).map(i => K.roles.keys[i].split(':')[0]).filter(x => x !== 'spells'); // this cube has no spells archetype by choice
   let favs = shuffle(ok, rnd); const seats = shuffle([...Array(syn).fill('synergy'), ...Array(n - syn).fill('power')], rnd);
   return [null, ...seats.map(style => { if (style === 'power' || !ok.length) return { style: 'power' }; if (!favs.length) favs = shuffle(ok, rnd); return { style, fav: favs.pop() }; })];
@@ -83,14 +83,29 @@ function read(d, idx) { // what a pile of cards adds up to
   const w = {}; COLORS.forEach(k => w[k] = sp.filter(c => c.colors.includes(k)).length);
   return { n: cs.length, spells: sp.length, creatures: sp.filter(C().isCreature).length, avg: sp.length ? sp.reduce((s, c) => s + c.cmc, 0) / sp.length : 0, colors: w, removal: sp.filter(c => C().countsAs(c, 'removal')).length, arch: arch.sort((a, b) => b.lift - a.lift) };
 }
+/* Many bot-only drafts of one cube, to see what each kind of bot goes for. Call step() once per draft. */
+function simulator(cube, o) {
+  const N = o.seats * o.rounds * o.size, n = cube.length, zero = () => Array(n).fill(0), half = () => ({ seen: zero(), took: zero(), pos: zero() });
+  const base = { seats: o.seats + 1, rounds: o.rounds, size: o.size, cards: cube.map(slim), pools: [] }, out = { drafts: 0, cards: base.cards, noElo: cube.filter(c => !c.elo).length, power: half(), synergy: half(), arch: {}, bots: { power: 0, synergy: 0 } };
+  const A = id => out.arch[id] = out.arch[id] || { want: 0, kept: 0, power: 0, synergy: 0 };
+  out.step = rnd => {
+    const deal = shuffle(cube.map((c, i) => i), rnd).slice(0, N), bots = cast(base, 'even', rnd).slice(1), pools = bots.map(() => []); let k = 0;
+    for (let r = 0; r < o.rounds; r++) { let hands = bots.map(() => { const h = deal.slice(k, k + o.size); k += o.size; return h; });
+      for (let t = 0; t < o.size; t++) { const got = hands.map((h, s) => best(base, pools[s], h, rnd, bots[s])); hands.forEach((h, s) => { const q = out[bots[s].style]; h.forEach(i => q.seen[i]++); q.took[got[s]]++; q.pos[got[s]] += t + 1; pools[s].push(got[s]); }); hands = hands.map((h, s) => h.filter(i => i !== got[s])); const dir = r % 2 ? -1 : 1, m = bots.length; hands = hands.map((h, s) => hands[(s + dir + m) % m]); } }
+    bots.forEach((b, s) => { out.bots[b.style]++; const main = read(base, pools[s]).arch[0]; if (main) A(main.id)[b.style]++; if (b.fav) { A(b.fav).want++; if (main && main.id === b.fav) A(b.fav).kept++; } });
+    out.drafts++; return pools; };
+  out.rate = (style, i) => out[style].seen[i] ? out[style].took[i] / out[style].seen[i] : 0; out.pos = i => (out.power.pos[i] + out.synergy.pos[i]) / Math.max(1, out.power.took[i] + out.synergy.took[i]);
+  return out;
+}
 const archName = id => C().ARCHETYPES.find(a => a.id === id).name;
 const deckText = d => { const side = d.pools[0].filter(i => !d.deck.includes(i)), l = a => a.map(i => '1 ' + d.cards[i].name).join('\n'); return l(d.deck) + '\n' + COLORS.filter(k => d.basics[k]).map(k => d.basics[k] + ' ' + BASICS[k]).join('\n') + '\n\nSideboard\n' + l(side) + '\n'; };
-const Engine = { shuffle, create, cast, themed, mine, kept, pick, best, want, gone, suggest, basicsFor, read, rate, deckText };
+const Engine = { simulator, shuffle, create, cast, themed, mine, kept, pick, best, want, gone, suggest, basicsFor, read, rate, deckText };
 if (typeof module !== 'undefined') module.exports = Engine;
 if (typeof document === 'undefined') { root.DraftEngine = Engine; return; }
 
 /* ---------- the Draft tab ---------- */
 const KEY = 'json-cube-editor:draft', opt = { seats: 8, rounds: 3, size: 15, quick: false, by: 'cmc', bots: 'mixed' };
+let rep = null, repOn = false, repCat = '', repMore = 24, repRun = 0; const RUNS = 100;
 let D = null, past = [], sel = null, sample = [], tab = 'deck', hand = null, open = null;
 try { Object.assign(opt, JSON.parse(localStorage.getItem(KEY + ':opt')) || {}); const c = JSON.parse(localStorage.getItem(KEY + ':cards')), p = JSON.parse(localStorage.getItem(KEY)); if (c && p && p.v === 1 && c.id === p.id) D = { ...p, cards: c.cards }; } catch (e) { /* start fresh */ }
 const store = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* the draft still works until the page closes */ } };
@@ -110,7 +125,7 @@ function setup() {
   page.innerHTML = `<div class="dset"><section class="dgo"><h2>Draft your cube</h2><p class="dim">You draft against bots, then build a deck and draw test hands. ${live ? 'This uses the cube as it is on Cube Cobra now.' : st.diff().total ? 'This uses your cube with your edits, uploaded or not.' : ''} Nothing here changes your cube.</p>
    <div class="dopts">${sl('d-seats', 'Players', opt.seats, R(2, 12), x => x + (x === 2 ? ' (you and 1 bot)' : ` (you and ${x - 1} bots)`))}${sl('d-rounds', 'Packs each', opt.rounds, R(1, 5))}${sl('d-size', 'Cards per pack', opt.size, R(8, 20))}${sl('d-bots', 'Bots', opt.bots, ['mixed', 'power', 'synergy'], x => ({ mixed: 'Mixed table', power: 'All power', synergy: 'All synergy' })[x])}</div><p class="dim sm" style="margin:0 0 6px">${{ mixed: 'Some bots take the strongest cards. Others pick an archetype and build around it.', power: 'Every bot takes the strongest cards in its colors.', synergy: 'Every bot picks an archetype and builds around it.' }[opt.bots]}</p>
    <p class="${need > n ? 'err' : 'dim'}" id="d-need">${need > n ? `That needs ${need} cards and your mainboard has ${n}. ${fit >= 2 ? `${n} cards are enough for ${fit} players.` : 'Try fewer packs or smaller ones.'}${fit >= 2 && fit < opt.seats ? ` <button class="lk" id="d-fit">Use ${fit} players</button>` : ''}` : `Uses ${need} of your ${n} cards${need < n ? ', chosen at random' : ''}.`}</p>
-   <button class="b pri big1" id="d-start" ${need > n ? 'disabled' : ''}>Start draft</button></section>
+   <button class="b pri big1" id="d-start" ${need > n ? 'disabled' : ''}>Start draft</button> <button class="b" id="r-open" style="height:40px" ${need > n ? 'disabled' : ''}>See what bots pick</button></section>
    <section class="dsam"><div class="ln2"><h3>A random pack</h3><span class="dim">${P(cr, 'creature')}, ${pk.filter(C().isLand).length === 1 ? '1 land' : pk.filter(C().isLand).length + ' lands'}, ${pk.length - cr - pk.filter(C().isLand).length} other</span><span class="sp"></span><button class="b" id="d-again">Open another pack</button></div><div class="dpack" style="--dw:${packW(pk.length, 0.9)}px">${pk.map((c, i) => el(c, i, { role: 'img', tab: -1, hi: true })).join('')}</div></section></div>`;
   shownCards = pk;
 }
@@ -138,10 +153,36 @@ function draw2() { // deck, test hand, table
       ${bottom ? `<p class="dgone"><b>You took ${H.mull === 1 ? 'a mulligan' : H.mull + ' mulligans'}.</b> Click ${P(H.owe)} to put on the bottom of the deck.</p>` : ''}
       <h3 class="dhd">Hand <span class="dim">${bottom ? '' : 'Click a card to play it.'}</span></h3><div class="dpack hnd" data-z="hand">${H.hand.map((x, j) => el(cs(x), j, { hi: true })).join('') || '<p class="dim">Your hand is empty.</p>'}</div>
       <h3 class="dhd">Played <span class="dim">${H.play.length ? 'Click a card to take it back.' : ''}</span></h3><div class="dpack hnd ply" data-z="play">${H.play.map((x, j) => el(cs(x), j, { hi: true })).join('') || '<p class="dim">Nothing yet.</p>'}</div>`; },
+    bots: botPicks,
     table: () => { const last = lateEarly(); return `<p class="dim" style="max-width:75ch;margin:0 0 14px">What each drafter ended up with, using the best two-color deck from their picks. Power bots take the highest-rated cards in their colors. Synergy bots start with an archetype in mind, but switch if another one comes together better. Treat this as a hint, not a verdict.</p>
       <div class="dtab">${D.pools.map((p, s) => { const bot = s && D.bots ? D.bots[s] : null, dk = s ? suggest(D, p, bot).deck : D.deck, x = read(D, dk), top = COLORS.filter(k => x.colors[k] > 2).sort((a, b) => x.colors[b] - x.colors[a]); return `<div class="drow"><div><b>${s ? 'Bot ' + s : 'You'}</b>${bot ? `<small>${bot.style === 'synergy' ? 'Synergy, wanted ' + E(archName(bot.fav)) : 'Power'}</small>` : ''}</div><span class="ln3">${pairSw(top.join('') || 'C')} ${top.map(k => NAMES[k]).join(', ') || 'Colorless'}</span><span>${x.arch.length ? x.arch.slice(0, 2).map(a => E(archName(a.id))).join(', ') : '<span class="dim">No clear archetype</span>'}</span><span class="dim">${P(x.creatures, 'creature')}, ${x.removal} removal, average ${x.avg.toFixed(1)}</span><button class="b" data-seat="${s}" aria-expanded="${open === s}">${open === s ? 'Hide picks' : 'Show picks'}</button></div>${open === s ? `<div class="dopen">${piles(p, opt.by, false)}</div>` : ''}`; }).join('')}</div>
       <div class="two" style="margin-top:28px"><div><h3>Taken first</h3><p class="dim sm" style="margin:-8px 0 10px">The first pick of every pack.</p>${last.first.map(nm).join(', ')}</div><div><h3>Taken last</h3><p class="dim sm" style="margin:-8px 0 10px">The final three cards of every pack. If a card you care about keeps landing here, its archetype may need help.</p>${last.last.map(nm).join(', ')}</div></div>`; } };
-  page.innerHTML = `<div class="dpk"><div class="dbar"><h2>Your draft</h2><div class="seg-ctl" role="group" aria-label="Draft results">${[['deck', 'Deck'], ['hand', 'Test hands'], ['table', 'The table']].map(([k, l]) => `<button data-dt="${k}" aria-pressed="${tab === k}">${l}</button>`).join('')}</div><span class="sp"></span><button class="b" id="d-back" ${past.length ? '' : 'disabled'}>Take back last pick</button><button class="b" id="d-copy">Copy deck list</button><button class="b" id="d-same">Draft again</button><button class="b q" id="d-quit">Close draft</button></div><div class="dbody">${T[tab]()}</div></div>`;
+  page.innerHTML = `<div class="dpk"><div class="dbar"><h2>Your draft</h2><div class="seg-ctl" role="group" aria-label="Draft results">${[['deck', 'Deck'], ['hand', 'Test hands'], ['bots', 'Bot picks'], ['table', 'The table']].map(([k, l]) => `<button data-dt="${k}" aria-pressed="${tab === k}">${l}</button>`).join('')}</div><span class="sp"></span><button class="b" id="d-back" ${past.length ? '' : 'disabled'}>Take back last pick</button><button class="b" id="d-copy">Copy deck list</button><button class="b" id="d-same">Draft again</button><button class="b q" id="d-quit">Close draft</button></div><div class="dbody">${T[tab]()}</div></div>`;
+}
+/* what the bots took in this draft: first three picks of each pack, power bots beside synergy bots */
+function botPicks() {
+  const side = (style, title, about) => { const ss = D.pools.map((p, s) => s).filter(s => s && D.bots && D.bots[s].style === style); return `<section><h3>${title}</h3><p class="dim sm">${about}</p>${ss.length ? ss.map(s => { const x = read(D, suggest(D, D.pools[s], D.bots[s]).deck), b = D.bots[s]; return `<div class="bp"><div class="ln3"><b>Bot ${s}</b><span class="dim">${b.fav ? 'Wanted ' + E(archName(b.fav)) + (x.arch[0] ? ', ended up ' + (x.arch[0].id === b.fav ? 'there' : E(archName(x.arch[0].id))) : '') : x.arch[0] ? 'Ended up ' + E(archName(x.arch[0].id)) : ''}</span></div><div class="bpk">${Array.from({ length: D.rounds }, (_, r) => `<div><small>Pack ${r + 1}</small><div>${D.pools[s].slice(r * D.size, r * D.size + 3).map(i => el(D.cards[i], i, { role: 'img', tab: -1 })).join('')}</div></div>`).join('')}</div></div>`; }).join('') : '<p class="dim">None at this table.</p>'}</section>`; };
+  if (!D.bots) return '<p class="dim">This draft started before bots had styles. Start a new one to compare them.</p>';
+  return `<div class="ln2"><span class="dim" style="max-width:75ch">The first three cards each bot took from every pack in this draft. One draft is a small sample, so compare it with the report on ${RUNS} drafts.</span><span class="sp"></span><button class="b pri" id="r-open">See ${RUNS} drafts</button></div><div class="two rtwo">${side('power', 'Power bots', 'Strongest cards in their colors.')}${side('synergy', 'Synergy bots', 'Cards for the archetype they are building.')}</div>`;
+}
+const repKey = () => st.cards().map(c => c.oid).join() + opt.rounds + opt.size + st.cards().filter(c => c.tags.length).map(c => c.tags.join()).join();
+function openReport() { repOn = true; page.scrollTop = 0; const seats = 8, n = st.cards().length, k = repKey(); if (!rep || rep.key !== k) { const s = Math.min(seats, Math.floor(n / (opt.rounds * opt.size))); if (s < 2) { repOn = false; return toast('The mainboard is too small for bots to draft. Try smaller packs.', { err: 1 }); } rep = simulator(st.cards(), { seats: s, rounds: opt.rounds, size: opt.size }); rep.key = k; rep.seats = s; rep.from = st.live ? 'as it is on Cube Cobra now' : st.diff().total ? 'with your edits' : ''; } show(); runReport(); }
+function runReport() { const id = ++repRun, R = rep; const go = () => { if (id !== repRun || !repOn || V() !== 'draft' || R !== rep) return; const t = performance.now(); while (R.drafts < RUNS && performance.now() - t < 40) R.step(); const b = page.querySelector('#r-bar'); if (R.drafts >= RUNS) return show(); if (b) { b.style.width = R.drafts / RUNS * 100 + '%'; page.querySelector('#r-n').textContent = `Bots are drafting your cube: ${R.drafts} of ${RUNS} drafts`; } setTimeout(go, 0); }; if (R.drafts < RUNS) setTimeout(go, 30); }
+function drawReport() {
+  const R = rep, head = `<div class="dbar"><h2>What bots pick</h2><span class="sp"></span>${R.drafts >= RUNS ? '<button class="b" id="r-again">Run again</button>' : ''}<button class="b" id="r-close">${D ? 'Back to your draft' : 'Back'}</button></div>`;
+  if (R.drafts < RUNS) { page.innerHTML = `<div class="dpk">${head}<p id="r-n" role="status">Bots are drafting your cube: ${R.drafts} of ${RUNS} drafts</p><div class="rbar"><i id="r-bar" style="width:${R.drafts / RUNS * 100}%"></i></div></div>`; return; }
+  const all = R.cards.map((c, i) => i).filter(i => (!repCat || R.cards[i].cat === repCat) && R.power.seen[i] >= 20 && R.synergy.seen[i] >= 20), P1 = i => R.rate('power', i), S1 = i => R.rate('synergy', i), pc = x => x > 0 && x < .01 ? 'under 1%' : Math.round(x * 100) + '%';
+  const tile = (i, f, sub) => `<div class="rt">${el(R.cards[i], i, { role: 'img', tab: -1 })}<b>${f}</b>${sub ? `<small>${sub}</small>` : ''}</div>`, by = f => all.slice().sort((a, b) => f(b) - f(a));
+  const col = (title, about, f, g, other) => `<section><h3>${title}</h3><p class="dim sm">${about}</p><div class="rgrid">${by(f).slice(0, repMore).map(i => tile(i, pc(f(i)), other + ' ' + pc(g(i)))).join('')}</div></section>`;
+  const diff = (a, b, la, lb) => all.filter(i => a(i) > b(i) * 1.25 && a(i) - b(i) > .04).sort((x, y) => (a(y) - b(y)) - (a(x) - b(x))).slice(0, 16).map(i => tile(i, pc(a(i)), lb + ' ' + pc(b(i)))).join('') || '<p class="dim">Nothing stands out here.</p>', low = by(i => R.pos(i)).slice(0, 24);
+  const ar = Object.entries(R.arch).map(([id, x]) => ({ id, ...x })).sort((a, b) => (b.want ? b.kept / b.want : -1) - (a.want ? a.kept / a.want : -1));
+  page.innerHTML = `<div class="dpk">${head}<p class="dim" style="max-width:80ch;margin:0 0 12px">From ${R.drafts} drafts of your cube${R.from ? ' ' + R.from : ''}, each with ${R.seats} bots: half power, half synergy. The number under a card is how often a bot takes it when it sees it.${R.noElo ? ` ${R.noElo === 1 ? '1 card has' : R.noElo + ' cards have'} no Cube Cobra rating yet, so bots treat ${R.noElo === 1 ? 'it' : 'them'} as average strength.` : ''}</p>
+   <div class="rcat" role="group" aria-label="Show cards from">${['', ...C().CATS].map(k => `<button class="tagb" data-cat="${k}" aria-pressed="${repCat === k}" style="--k:${k ? `var(--${{ White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G', Multicolored: 'M', Colorless: 'C', Lands: 'L' }[k]})` : 'var(--ac)'}">${k ? '<i class="sw"></i>' : ''}${k || 'All cards'}</button>`).join('')}</div>
+   <h2 class="rh">Top choices</h2><div class="two rtwo">${col('Power bots', 'They want the strongest cards in their colors.', P1, S1, 'Synergy')}${col('Synergy bots', 'They want cards for the archetype they are building.', S1, P1, 'Power')}</div>${all.length > repMore ? '<button class="b" id="r-more">Show more cards</button>' : ''}
+   <h2 class="rh">Where they disagree</h2><div class="two rtwo"><section><h3>Power bots want these more</h3><p class="dim sm">Strong anywhere. If you are lowering the power level, start here.</p><div class="rgrid">${diff(P1, S1, 'Power', 'Synergy')}</div></section><section><h3>Synergy bots want these more</h3><p class="dim sm">Better in the right deck than on their own.</p><div class="rgrid">${diff(S1, P1, 'Synergy', 'Power')}</div></section></div>
+   <h2 class="rh">Left until last</h2><p class="dim sm" style="margin:0 0 10px">On average, these are taken latest by both kinds of bot. The number is the average pick in a pack of ${opt.size}.</p><div class="rgrid">${low.map(i => tile(i, R.pos(i).toFixed(1))).join('')}</div>
+   <h2 class="rh">Do the archetypes come together?</h2><p class="dim sm" style="margin:0 0 10px;max-width:80ch">Each synergy bot starts out wanting one archetype. This is how often it still was the bot’s main archetype at the end. A low number means the pieces are too few, too spread out or taken by others.</p>
+   <div class="rows rarch">${ar.filter(x => x.want).map(x => `<span class="nm">${E(archName(x.id))}</span><div class="trk"><i class="s" style="--k:var(--ac);width:${x.kept / x.want * 100}%"></i></div><span class="v"><b>${pc(x.kept / x.want)}</b> <span class="dim">of ${x.want}. Also ${pc(x.power / R.bots.power)} of power bots</span></span>`).join('')}</div></div>`;
 }
 const nm = i => `<span class="hv" data-i="${i}">${E(D.cards[i].name)}</span>`;
 function lateEarly() { const first = [], last = []; for (let r = 0; r < D.rounds; r++) for (let t = 0; t < D.size; t++) for (const p of D.pools) { const i = p[r * D.size + t]; if (t === 0) first.push(i); if (t >= D.size - 3) last.push(i); } return { first, last }; }
@@ -149,8 +190,8 @@ const basicCard = k => ({ name: BASICS[k], type: 'Basic Land — ' + BASICS[k], 
 const basicArt = {}; const loadBasics = () => { (st.state.boards.basics || []).forEach(c => { const k = COLORS.find(k => BASICS[k] === c.name); if (k) basicArt[k] = c.img; }); };
 function deal(mull) { loadBasics(); const lib = shuffle([...D.deck, ...COLORS.flatMap(k => Array(D.basics[k] || 0).fill(k))]); if (lib.length < 7) { hand = null; return; } mull = mull || 0; hand = { hand: lib.slice(0, 7), lib: lib.slice(7), play: [], turn: 1, mull, owe: mull }; }
 
-const now = () => D ? D.phase === 'pick' ? draw1() : draw2() : setup();
-function show() { hover(null); const y = page.scrollTop, x = page.querySelector('.dpiles'), sx = x ? x.scrollLeft : 0, f = document.activeElement && page.contains(document.activeElement) ? document.activeElement.id : ''; now(); page.scrollTop = y; const z = page.querySelector('.dpiles'); if (z) z.scrollLeft = sx; if (f && document.getElementById(f)) document.getElementById(f).focus({ preventScroll: true }); }
+const now = () => repOn && rep ? drawReport() : D ? D.phase === 'pick' ? draw1() : draw2() : setup();
+function show() { if (repOn && rep && rep.drafts < RUNS) runReport(); hover(null); const y = page.scrollTop, x = page.querySelector('.dpiles'), sx = x ? x.scrollLeft : 0, f = document.activeElement && page.contains(document.activeElement) ? document.activeElement.id : ''; now(); page.scrollTop = y; const z = page.querySelector('.dpiles'); if (z) z.scrollLeft = sx; if (f && document.getElementById(f)) document.getElementById(f).focus({ preventScroll: true }); }
 function start(from) { const cube = st.cards(); try { D = create(cube, { ...opt, from }); } catch (e) { return toast(e.message, { err: 1 }); } D.id = Date.now().toString(36); past = []; sel = null; hand = null; tab = 'deck'; open = null; save(true); page.scrollTop = 0; root.refreshTop(); show(); focusPack(); preload(); }
 const preload = () => { if (!D || D.phase !== 'pick') return; D.hands.slice(1).concat([D.packs[D.round + 1] ? D.packs[D.round + 1][0] : []]).forEach((h, k) => { if (k === 0 || k === D.seats - 2 || k === D.seats - 1) h.forEach(i => { const im = new Image(); im.src = D.cards[i].img; }); }); };
 const focusPack = () => { const f = page.querySelector('#d-pack .card'); if (f) f.focus({ preventScroll: true }); };
@@ -161,7 +202,7 @@ function setDeck(deck, basics) { D = { ...D, deck, basics: basics || D.basics };
 
 /* large preview beside whatever is pointed at */
 let hv = null, ht = 0; function hover(c, r) { clearTimeout(ht); if (!c) { if (hv) hv.hidden = true; return; } if (!hv) { hv = document.createElement('div'); hv.id = 'dhover'; document.body.append(hv); } hv.innerHTML = `<div class="card big">${big(c)}<img src="${E(c.img)}" data-id="${E(c.id)}" alt="" draggable="false"></div>` + (c.back ? `<div class="card big"><img src="${E(c.back)}" alt="" draggable="false"></div>` : ''); hv.hidden = false; const w = hv.offsetWidth, h = hv.offsetHeight; hv.style.left = (r.right + 10 + w < innerWidth ? r.right + 10 : Math.max(6, r.left - w - 10)) + 'px'; hv.style.top = Math.max(6, Math.min(r.top - 20, innerHeight - h - 6)) + 'px'; }
-const cardAt = t => { const x = t.closest && t.closest('[data-i]'); if (!x || !page.contains(x) || V() !== 'draft') return null; const i = +x.dataset.i, z = x.closest('[data-z]'); if (z) { const v = hand[z.dataset.z][i]; return { x, i, z: z.dataset.z, c: typeof v === 'string' ? basicCard(v) : D.cards[v] }; } return { x, i, c: D ? D.cards[i] : shownCards[i] }; };
+const cardAt = t => { const x = t.closest && t.closest('[data-i]'); if (!x || !page.contains(x) || V() !== 'draft') return null; const i = +x.dataset.i, z = x.closest('[data-z]'); if (z) { const v = hand[z.dataset.z][i]; return { x, i, z: z.dataset.z, c: typeof v === 'string' ? basicCard(v) : D.cards[v] }; } return { x, i, c: repOn && rep ? rep.cards[i] : D ? D.cards[i] : shownCards[i] }; };
 
 function wire() {
   document.addEventListener('pointerover', e => { if (V() !== 'draft') return hover(null); if (e.pointerType === 'touch' || dg && dg.g) return; const k = cardAt(e.target); if (!k || !k.c) return hover(null); const r = k.x.getBoundingClientRect(); if (r.width > 235) return hover(null); hover(null); const slow = k.x.closest('.dpack'); if (slow) ht = setTimeout(() => k.x.isConnected && hover(k.c, k.x.getBoundingClientRect()), 550); else hover(k.c, r); });
@@ -170,6 +211,7 @@ function wire() {
   dragWire();
   page.addEventListener('click', e => { if (V() !== 'draft' || swallow) return; const b = e.target.closest('button');
     if (b) { const id = b.id;
+      if (id === 'r-open') return openReport(); if (id === 'r-close') { repOn = false; page.scrollTop = 0; return show(); } if (id === 'r-again') { rep = null; return openReport(); } if (id === 'r-more') { repMore += 36; return show(); } if (b.dataset.cat != null) { repCat = b.dataset.cat; repMore = 24; return show(); }
       if (id === 'd-start') return start(st.live ? 'current' : 'edits'); if (id === 'd-again') { sample = []; return show(); } if (id === 'd-fit') { opt.seats = Math.floor(st.cards().length / (opt.rounds * opt.size)); saveOpt(); return show(); }
       if (id === 'd-take') return sel != null && take(sel); if (id === 'd-back') return back(); if (id === 'd-quit') return quit();
       if (id === 'd-same') return confirmDlg('Start a new draft?', 'This one is not kept. The new draft uses your cube as it is right now.', 'Start new draft', () => { D = null; const need = opt.seats * opt.rounds * opt.size; if (need > st.cards().length) { save(); root.refreshTop(); return show(); } start('edits'); });
@@ -197,14 +239,14 @@ function dragWire() {
 }
 let swallow = false;
 function act(k) {
-  if (!D) return;
+  if (!D || repOn) return;
   if (D.phase === 'pick') { if (k.x.closest('.dsplit')) return aside(k.i); if (!k.x.closest('#d-pack')) return; if (opt.quick) return take(k.i); lastClick = k.i; sel = k.i; page.querySelectorAll('#d-pack .card').forEach(x => x.setAttribute('aria-selected', +x.dataset.i === sel)); const t = page.querySelector('#d-take'); t.disabled = false; t.textContent = 'Take ' + D.cards[sel].name; return; }
   if (k.z) { const H = hand; if (k.z === 'hand') { const [x] = H.hand.splice(k.i, 1); if (H.owe) { H.lib.push(x); H.owe--; } else H.play.push(x); } else H.hand.push(H.play.splice(k.i, 1)[0]); return show(); }
   if (tab === 'deck' && k.x.getAttribute('role') === 'button') setDeck(D.deck.includes(k.i) ? D.deck.filter(i => i !== k.i) : [...D.deck, k.i]);
 }
 /* true when the key was used */
 function key(e) {
-  const k = e.key; if ((e.ctrlKey || e.metaKey) && ['z', 'y'].includes(k.toLowerCase())) { e.preventDefault(); if (D && k.toLowerCase() === 'z' && !e.shiftKey) back(); return true; }
+  const k = e.key; if ((e.ctrlKey || e.metaKey) && ['z', 'y'].includes(k.toLowerCase())) { e.preventDefault(); if (D && !repOn && k.toLowerCase() === 'z' && !e.shiftKey) back(); return true; }
   const c = cardAt(document.activeElement || document.body); if (!c || c.x !== document.activeElement) return false;
   if (k === 'Enter' && D && D.phase === 'pick' && c.x.closest('#d-pack')) { e.preventDefault(); take(c.i); return true; }
   if (k === 'Enter' || k === ' ') { e.preventDefault(); act(c); return true; }
