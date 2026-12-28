@@ -272,7 +272,9 @@ button.stat{cursor:pointer}button.stat:hover b{color:var(--ac)}button.stat span{
 .dhd{font-size:18px;margin:18px 0 8px}.dhd span{font:400 14px var(--ui)}.dnum b{font:800 24px var(--hd)}
 .dbas{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}.bas{display:inline-flex;align-items:center;gap:6px}.bas b{min-width:18px;text-align:center}.bas .b.sq{height:28px;width:28px;font-size:16px}
 .hnd{--dw:168px;min-height:120px}.ply{--dw:124px}
-.dtab{border-top:1px solid var(--line)}.drow{display:grid;grid-template-columns:60px minmax(130px,200px) minmax(120px,1fr) minmax(0,300px) auto;gap:14px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.dopen{padding:14px 0;border-bottom:1px solid var(--line)}
+.dtab{border-top:1px solid var(--line)}.dsplit{display:grid;grid-template-columns:minmax(0,1fr) 142px;gap:14px;align-items:stretch}.dside{--cw:118px;--strip:19px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 11px 12px;min-height:200px}.dside .hint{margin:0;font-size:13px}.dside .card{width:var(--cw)}.dmain{border-radius:8px}
+[data-zone].over{outline:2px solid var(--ac);background:#74cbc41c}.dghost{position:fixed;left:0;top:0;z-index:100;width:118px;pointer-events:none;--strip:19px}.dghost .card{box-shadow:0 6px 18px #000b}.dmoving,.dmoving *{cursor:grabbing!important;user-select:none}.dsplit{user-select:none}
+.drow small{display:block;color:var(--dim);font-size:13px}.drow{display:grid;grid-template-columns:minmax(60px,190px) minmax(130px,200px) minmax(120px,1fr) minmax(0,300px) auto;gap:14px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.dopen{padding:14px 0;border-bottom:1px solid var(--line)}
 #dhover{position:fixed;z-index:60;display:flex;gap:8px;pointer-events:none;filter:drop-shadow(0 8px 24px #000c)}#dhover .card{width:270px}
 
 /* commands and sync */
@@ -305,7 +307,7 @@ details summary{cursor:pointer;font-weight:500}
  .bfly{grid-template-columns:max-content 1fr 1fr}.bfly .nt{display:none}.doc{padding:20px 16px 60px}
 }
 @media (max-width:700px){
- .drow{grid-template-columns:44px 1fr auto}.drow>.dim,.drow>span:nth-child(3){grid-column:2/-1}.dbar{position:static}#d-take{position:fixed;left:12px;right:12px;bottom:12px;max-width:none;width:calc(100% - 24px);height:46px;z-index:20;box-shadow:0 6px 20px #000b}#d-take:disabled{opacity:1;background:var(--raise);color:var(--dim)}.dpk{padding-bottom:80px}.hnd{--dw:30%}
+ .drow{grid-template-columns:110px 1fr auto}.dsplit{grid-template-columns:minmax(0,1fr) 132px;gap:10px}.dside{padding:8px 6px}.drow>.dim,.drow>span:nth-child(3){grid-column:2/-1}.dbar{position:static}#d-take{position:fixed;left:12px;right:12px;bottom:12px;max-width:none;width:calc(100% - 24px);height:46px;z-index:20;box-shadow:0 6px 20px #000b}#d-take:disabled{opacity:1;background:var(--raise);color:var(--dim)}.dpk{padding-bottom:80px}.hnd{--dw:30%}
  #top h1{display:none}#top .grp{margin-right:auto}
  .bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:6px 10px}.bar>*{flex:none}#tagbar,#cmpbar{flex-wrap:wrap;overflow:visible}#tags{flex-wrap:nowrap;flex:1 1 0}.tagrow{width:100%}#tags>*{flex:none}
  #tagbar .how{flex:1 1 100%;white-space:normal}#tag-form{flex:none}
@@ -356,8 +358,8 @@ details summary{cursor:pointer;font-weight:500}
 <div id="float" hidden></div><div id="tip" hidden></div>
 <dialog id="dlg"></dialog>
 <script src="snapshot.js"></script>
-<script src="core.js?v=my6gi2nm"></script>
-<script src="draft.js?v=my6gi2nm"></script>
+<script src="core.js?v=my6r0l61"></script>
+<script src="draft.js?v=my6r0l61"></script>
 <script>
 'use strict';
 Cube.store.init(window.CUBE_SNAPSHOT); Cube.imageFallback();
