@@ -169,6 +169,9 @@ function roleOf(a, c) {
 
 /* Everything the metrics count that a tag can correct. key is the tag that forces it on; "not:" + key forces it off. */
 const ROLES = [{ key: 'removal', group: 'Removal', name: 'Removal' }, ...ARCHETYPES.flatMap(a => ['enabler', 'payoff'].map(r => ({ key: a.id + ':' + r, group: a.name, name: a.name + ' ' + r + 's', about: r === 'enabler' ? a.enablerLabel : a.payoffLabel })))];
+/* Corrections: tags like not:sacrifice:enabler or tokens:payoff. They only override what the metrics detect, so they are kept with the
+   card but are not shown, listed or exported as tags, and are not a change to upload. A plain "removal" tag stays an ordinary tag. */
+const FIXES = new Set(ROLES.flatMap(x => x.key === 'removal' ? ['not:removal'] : [x.key, 'not:' + x.key])), isFix = t => FIXES.has(String(t).toLowerCase()), labels = c => c.tags.some(isFix) ? c.tags.filter(t => !isFix(t)) : c.tags, fixes = c => c.tags.filter(isFix);
 function countsAs(c, key) { if (key === 'removal') return !isLand(c) && !!removalInfo(c); const [id, r] = key.split(':'), a = ARCHETYPES.find(x => x.id === id); return !!a && roleOf(a, c)[r]; }
 
 /* ---------- metrics ---------- */
@@ -229,7 +232,7 @@ const METRICS = [
   { id: 'fixing', name: 'Fixing density', about: 'Whether multicolor decks work. The guide is about 80 lands in 540 cards, or 6.7 per player.' },
   { id: 'gold', name: 'Gold cards per color pair', about: 'Whether each pair gets similar support.' },
   { id: 'removal', name: 'Removal density and efficiency', about: 'How much removal there is, what it costs and what it can hit.' },
-  { id: 'archetypes', name: 'Archetype support', about: 'Enablers and payoffs, counted separately. Detected from card data; correct any card with a tag such as reanimator:enabler or not:reanimator:payoff.' }
+  { id: 'archetypes', name: 'Archetype support', about: 'Enablers and payoffs, counted separately. Detected from card data; you can correct any card.' }
 ];
 
 /* ---------- search and grouping ---------- */
@@ -255,7 +258,7 @@ function compileQuery(q) {
       }
       else if (['t', 'type'].includes(k)) f = c => c.type.toLowerCase().includes(lv);
       else if (['o', 'text'].includes(k)) f = c => c.text.toLowerCase().includes(lv);
-      else if (k === 'tag') f = c => lv === 'none' ? !c.tags.length : lv === 'any' ? !!c.tags.length : c.tags.some(t => t.toLowerCase() === lv);
+      else if (k === 'tag') f = c => lv === 'none' ? !labels(c).length : lv === 'any' ? !!labels(c).length : c.tags.some(t => t.toLowerCase() === lv);
       else if (k === 'otag') f = c => c.ot.includes(lv);
       else if (['r', 'rarity'].includes(k)) f = c => c.rarity.startsWith(lv);
       else if (['s', 'set'].includes(k)) f = c => c.set === lv;
@@ -278,13 +281,13 @@ function group(cards, by, opts) {
   else if (by === 'cmc') { order = ['0', '1', '2', '3', '4', '5', '6', '7+', 'Land']; name = k => k === 'Land' ? 'Lands' : k; }
   else if (by === 'rarity') order = ['common', 'uncommon', 'rare', 'mythic', 'special'];
   else if (by === 'pair') { order = [...PAIRS.map(p => p[0]), '3+', 'Mono', 'Colorless', 'Land']; name = k => { const p = PAIRS.find(x => x[0] === k); return p ? p[1] : ({ '3+': 'Three or more', Mono: 'Single color', Land: 'Lands' })[k] || k; }; }
-  else if (by === 'tag') { order = [...(opts && opts.tags || uniq(cards.flatMap(c => c.tags)).sort()), '']; name = k => k || 'Untagged'; if (opts && opts.tags) order.forEach(k => m.set(k, [])); }
+  else if (by === 'tag') { order = [...(opts && opts.tags || uniq(cards.flatMap(labels)).sort()), '']; name = k => k || 'Untagged'; if (opts && opts.tags) order.forEach(k => m.set(k, [])); }
   cards.forEach(c => {
     if (by === 'color') put(c.cat, c); else if (by === 'type') put(typeOf(c), c);
     else if (by === 'cmc') put(isLand(c) ? 'Land' : c.cmc >= 7 ? '7+' : String(Math.floor(c.cmc)), c);
     else if (by === 'rarity') put(c.rarity || 'special', c);
     else if (by === 'pair') { const x = c.colors.length > 1 ? c.colors : c.cat === 'Multicolored' ? c.ci : c.colors; put(isLand(c) ? 'Land' : x.length > 2 ? '3+' : x.length === 2 ? pairKey(x) : x.length ? 'Mono' : 'Colorless', c); }
-    else if (by === 'tag') c.tags.length ? c.tags.forEach(t => put(t, c)) : put('', c);
+    else if (by === 'tag') labels(c).length ? labels(c).forEach(t => put(t, c)) : put('', c);
     else put('all', c);
   });
   return uniq([...(order || []), ...m.keys()]).filter(k => m.has(k)).map(k => ({ key: k, name: name(k), cards: m.get(k) }));
@@ -354,13 +357,18 @@ async function learnTags() {
   if (n) emit('tags'); return n;
 }
 /* One untouched copy of the saved work, taken the first time a new version of the site opens it. */
-const SAFE = KEY + ':safety', BUILD = '2026-12-24b';
+const SAFE = KEY + ':safety', BUILD = '2026-12-27';
 function keepSafety(text) { try { const o = JSON.parse(localStorage.getItem(SAFE) || 'null'); if (o && o.build === BUILD) return; localStorage.setItem(SAFE, JSON.stringify({ build: BUILD, at: Date.now(), text })); localStorage.setItem(KEY, text); } catch (e) { try { localStorage.removeItem(SAFE); } catch (e2) { /* storage is off */ } } }
 function save() { S.savedAt = Date.now(); if (IO) IO.save(S); try { localStorage.setItem(KEY, JSON.stringify(S)); storageOk = true; } catch (e) { storageOk = false; } }
 function begin(label) { past.push({ label, boards: boardsCopy(), tagDefs: S.tagDefs }); if (past.length > 200) past.shift(); future = []; }
 function swapState(from, to) { const x = from.pop(); if (!x) return null; to.push({ label: x.label, boards: boardsCopy(), tagDefs: S.tagDefs }); S.boards = x.boards; S.tagDefs = x.tagDefs; emit('undo'); return x.label; }
 const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
-let live = false; const shown = () => live ? S.base : S.boards, everyCard = () => Object.values(S.boards).flat();
+let live = false; const fixMap = o => { const m = new Map(); Object.values(o).flat().forEach(c => m.set(c.oid, uniq([...(m.get(c.oid) || []), ...fixes(c)]))); return m; };
+const withFixes = (o, m) => { const x = {}; for (const b in o) x[b] = o[b].map(c => { const f = m.get(c.oid); return !f || f.length === fixes(c).length && f.every(t => c.tags.includes(t)) ? c : { ...c, tags: [...labels(c), ...f] }; }); return x; };
+const applyFixes = m => { S.boards = withFixes(S.boards, m); };
+// The Cube Cobra version, with your corrections, so both views count cards the same way
+let liveCopy = null; const liveBoards = () => { const k = [S.base, ...Object.values(S.boards)]; if (!liveCopy || liveCopy.k.length !== k.length || liveCopy.k.some((x, i) => x !== k[i])) liveCopy = { k, v: withFixes(S.base, fixMap(S.boards)) }; return liveCopy.v; };
+const shown = () => live ? liveBoards() : S.boards, everyCard = () => Object.values(S.boards).flat();
 const findIn = (o, uid) => { for (const b in o) { const c = o[b].find(x => x.uid === uid); if (c) return { card: c, board: b }; } return null; }, find = uid => findIn(S.boards, uid);
 function mapCards(uids, fn) { const set = new Set(uids); let n = 0; for (const b in S.boards) { let ch = false; const nx = S.boards[b].map(c => { if (!set.has(c.uid)) return c; const r = fn(c); if (r !== c) { ch = true; n++; } return r; }); if (ch) S.boards[b] = nx; } return n; }
 function defTag(t, color) { if (!S.tagDefs[t]) S.tagDefs = { ...S.tagDefs, [t]: { color: color || TAG_PALETTE[Object.keys(S.tagDefs).length % TAG_PALETTE.length] } }; else if (color) S.tagDefs = { ...S.tagDefs, [t]: { color } }; }
@@ -388,13 +396,13 @@ const store = {
   /* Reads normally include edits not uploaded yet. showLive(true) makes every read return the Cube Cobra version instead, and pauses editing. */
   get live() { return live; }, showLive(on) { live = !!on; },
   boards: () => shown(), cards: b => shown()[b || 'mainboard'] || [], all: () => Object.values(shown()).flat(), find: uid => findIn(shown(), uid),
-  tags() { const n = {}; store.all().forEach(c => c.tags.forEach(t => n[t] = (n[t] || 0) + 1)); return uniq([...Object.keys(S.tagDefs), ...Object.keys(n)]).map(t => ({ name: t, color: (S.tagDefs[t] || {}).color || '#6b7280', count: n[t] || 0 })); },
+  tags() { const n = {}; store.all().forEach(c => labels(c).forEach(t => n[t] = (n[t] || 0) + 1)); return uniq([...Object.keys(S.tagDefs), ...Object.keys(n)]).filter(t => !isFix(t)).map(t => ({ name: t, color: (S.tagDefs[t] || {}).color || '#6b7280', count: n[t] || 0 })); },
   createTag: (t, color) => { t = canonTag(t); if (t) edit('Create tag ' + t, () => defTag(t, color)); return t; },
   setTagColor: (t, color) => edit('Recolor ' + t, () => defTag(t, color)),
   renameTag: (a, b) => { b = cleanTag(b); if (!b || a === b) return; edit(`Rename tag ${a} to ${b}`, () => { const d = { ...S.tagDefs }, col = d[a]; delete d[a]; d[b] = d[b] || col; S.tagDefs = d; mapCards(everyCard().filter(c => c.tags.includes(a)).map(c => c.uid), c => ({ ...c, tags: uniq(c.tags.map(t => t === a ? b : t)) })); }); },
   deleteTag: t => edit('Delete tag ' + t, () => { R.untag(everyCard().map(c => c.uid), t); const d = { ...S.tagDefs }; delete d[t]; S.tagDefs = d; }),
   tag: (u, t) => edit(`Tag ${plural(u.length, 'card')} ${canonTag(t)}`, () => R.tag(u, t)),
-  untag: (u, t) => edit(`Remove ${canonTag(t)} from ${plural(u.length, 'card')}`, () => R.untag(u, t)),
+  untag: (u, t) => edit(isFix(t) ? `Remove the correction from ${plural(u.length, 'card')}` : `Remove ${canonTag(t)} from ${plural(u.length, 'card')}`, () => R.untag(u, t)),
   toggleTag: (uid, t) => { const c = find(uid).card; t = canonTag(t); return c.tags.includes(t) ? store.untag([uid], t) : store.tag([uid], t); },
   /* Make cards count, or not count, toward a metric role. Only adds a correcting tag where detection says otherwise. */
   setRole: (u, key, on) => { const role = ROLES.find(x => x.key === key); return edit(on ? `Count ${plural(u.length, 'card')} as ${role.name}` : `Stop counting ${plural(u.length, 'card')} as ${role.name}`, () => { const used = new Set(), n = mapCards(u, c => {
@@ -408,12 +416,12 @@ const store = {
   drop(uids, by, key, from) {
     if (by === 'board') return { ok: true, n: store.move(uids, key) };
     if (by === 'color') return { ok: true, n: store.setCategory(uids, key) };
-    if (by === 'tag') return { ok: true, n: edit(key ? `Tag ${plural(uids.length, 'card')} ${key}` : `Untag ${plural(uids.length, 'card')}`, () => { let n = 0; if (from && from !== key) n = R.untag(uids, from); if (key) n = R.tag(uids, key); else if (!from) uids.forEach(u => (find(u).card.tags || []).forEach(t => { n += R.untag([u], t); })); return n; }) };
+    if (by === 'tag') return { ok: true, n: edit(key ? `Tag ${plural(uids.length, 'card')} ${key}` : `Untag ${plural(uids.length, 'card')}`, () => { let n = 0; if (from && from !== key) n = R.untag(uids, from); if (key) n = R.tag(uids, key); else if (!from) uids.forEach(u => labels(find(u).card).forEach(t => { n += R.untag([u], t); })); return n; }) };
     return { ok: false, reason: (GROUPS[by] || 'This') + ' is printed on the card, so it cannot be changed by dragging. Group by color, tag or board to drag cards.' };
   },
   undo: () => swapState(past, future), redo: () => swapState(future, past),
   canUndo: () => past.length > 0, canRedo: () => future.length > 0, undoLabel: () => past.length ? past[past.length - 1].label : '', history: () => past.map(p => p.label),
-  resetToBase() { edit('Discard all changes', () => { S.boards = cloneBoards(S.base); }); },
+  resetToBase() { edit('Discard all changes', () => { const m = fixMap(S.boards); S.boards = cloneBoards(S.base); applyFixes(m); }); },
 
   /* What differs from the last copy read from Cube Cobra */
   diff() {
@@ -421,7 +429,7 @@ const store = {
     const A = at(S.base), B = at(S.boards), d = { added: [], removed: [], moved: [], retagged: [], recategorized: [] };
     B.forEach((x, u) => { const o = A.get(u); if (!o) return d.added.push({ card: x.c, board: x.b });
       if (o.b !== x.b) d.moved.push({ card: x.c, from: o.b, to: x.b });
-      const a = o.c.tags, t = x.c.tags; if (a.length !== t.length || a.some(k => !t.includes(k))) d.retagged.push({ card: x.c, board: x.b, added: t.filter(k => !a.includes(k)), removed: a.filter(k => !t.includes(k)) });
+      const a = labels(o.c), t = labels(x.c); if (a.length !== t.length || a.some(k => !t.includes(k))) d.retagged.push({ card: x.c, board: x.b, added: t.filter(k => !a.includes(k)), removed: a.filter(k => !t.includes(k)) });
       if (o.c.cat !== x.c.cat) d.recategorized.push({ card: x.c, board: x.b, from: o.c.cat, to: x.c.cat }); });
     A.forEach((x, u) => { if (!B.has(u)) d.removed.push({ card: x.c, board: x.b }); });
     d.total = d.added.length + d.removed.length + d.moved.length + d.retagged.length + d.recategorized.length;
@@ -460,7 +468,9 @@ const store = {
   async sync(link) { const r = await fetchCube(link || S.cubeId); return store.mergeRemote(r); },
   mergeRemote(remote) {
     const d = S.base ? store.diff() : { total: 0 }, hadVersion = S.version, defs = S.tagDefs, inbox = S.appliedInbox;
-    if (remote.id !== S.cubeId || !d.total) { const same = remote.id === S.cubeId; load(remote); if (same) { S.tagDefs = { ...defs, ...S.tagDefs }; for (const t in defs) S.tagDefs[t] = defs[t]; S.appliedInbox = inbox; } past = []; future = []; emit('sync'); return { changed: remote.version !== hadVersion, kept: 0 }; }
+    // corrections never go to Cube Cobra, so carry them over by card; one that arrived there from elsewhere is taken too
+    const mine = remote.id === S.cubeId ? fixMap(S.boards) : new Map(), was = fixMap(S.base || {}), keepFixes = () => { fixMap(S.base).forEach((f, id) => { if (mine.has(id)) mine.set(id, uniq([...mine.get(id), ...f.filter(t => !(was.get(id) || []).includes(t))])); }); applyFixes(mine); };
+    if (remote.id !== S.cubeId || !d.total) { const same = remote.id === S.cubeId; load(remote); if (same) { S.tagDefs = { ...defs, ...S.tagDefs }; for (const t in defs) S.tagDefs[t] = defs[t]; S.appliedInbox = inbox; keepFixes(); } past = []; future = []; emit('sync'); return { changed: remote.version !== hadVersion, kept: 0 }; }
     const count = (o, b, oid) => (o[b] || []).filter(c => c.oid === oid).length, before = S.base;
     load(remote); S.tagDefs = { ...S.tagDefs, ...defs }; S.appliedInbox = inbox;
     const used = new Set(), pick = (id, b) => { const c = (S.boards[b] || []).find(x => x.id === id && !used.has(x.uid)); if (c) used.add(c.uid); return c; };
@@ -476,7 +486,7 @@ const store = {
     d.retagged.forEach(x => { const c = pick(x.card.id, x.board); if (!c) return; x.added.forEach(t => R.tag([c.uid], t)); x.removed.forEach(t => R.untag([c.uid], t)); });
     used.clear();
     d.recategorized.forEach(x => { const c = pick(x.card.id, x.board); if (c) R.cat([c.uid], x.to); });
-    past = []; future = []; emit('sync'); return { changed: remote.version !== hadVersion, kept: store.diff().total };
+    keepFixes(); past = []; future = []; emit('sync'); return { changed: remote.version !== hadVersion, kept: store.diff().total };
   }
 };
 const cloneBoards = b => { const o = {}; for (const k in b) o[k] = b[k].slice(); return o; };
@@ -491,7 +501,7 @@ const cell = v => { let t = v == null ? '' : String(v); if (typeof v === 'string
 function toCsv(boards) {
   const out = [CSV_HEADER];
   for (const b in boards) boards[b].forEach(c => { const r = c.raw || {}, vc = c.id === 'voucher';
-    out.push([c.name, c.cmc, c.type.replace('—', '-'), c.colors.join(''), c.set, c.cn, c.rarity, r.colorCategory ? c.cat : c.cat, r.status || 'Not Owned', r.finish || 'Non-foil', b, b === 'maybeboard', r.imgUrl || '', r.imgBackUrl || '', c.tags.join(';'), r.notes || '', '', c.id === 'custom-card' ? 'true' : 'false', vc ? 'true' : 'false', '', vc ? (r.voucher_cards || []).map(v => `${v.name} [${v.set}] ${v.cn}`).join('; ') : ''].map(cell).join(',')); });
+    out.push([c.name, c.cmc, c.type.replace('—', '-'), c.colors.join(''), c.set, c.cn, c.rarity, r.colorCategory ? c.cat : c.cat, r.status || 'Not Owned', r.finish || 'Non-foil', b, b === 'maybeboard', r.imgUrl || '', r.imgBackUrl || '', labels(c).join(';'), r.notes || '', '', c.id === 'custom-card' ? 'true' : 'false', vc ? 'true' : 'false', '', vc ? (r.voucher_cards || []).map(v => `${v.name} [${v.set}] ${v.cn}`).join('; ') : ''].map(cell).join(',')); });
   return out.join('\r\n') + '\r\n';
 }
 
@@ -566,6 +576,6 @@ function download(name, text, type) { if (IO) return IO.download(name, text); co
 function imageFallback() { document.addEventListener('error', e => { const i = e.target; if (!i || i.tagName !== 'IMG' || !i.dataset.id) return; const id = i.dataset.id; if (isUuid(id) && !i.dataset.retry) { i.dataset.retry = 1; i.src = scryImg(id, /small/.test(i.src) ? 'small' : 'normal'); } else i.classList.add('noimg'); }, true); }
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m]);
 
-root.Cube = { CUBE_ID, KEY, COLORS, COLOR_NAMES, CATS, PAIRS, TYPES, BOARD_NAMES, TAG_PALETTE, ARCHETYPES: ARCHETYPES.map(a => ({ id: a.id, name: a.name })), METRICS, GROUPS, store, metrics, compare, group, sort, compileQuery, typeOf, isLand, isCreature, letter, removalInfo, countsAs, ROLES, fixingColors, pairKey, parseCubeId, fetchCube, normalizeCube, lookupCards, autocomplete, parseCommands, runCommands, checkInbox, markInbox, download, imageFallback, toCsv, esc, norm };
+root.Cube = { CUBE_ID, KEY, COLORS, COLOR_NAMES, CATS, PAIRS, TYPES, BOARD_NAMES, TAG_PALETTE, ARCHETYPES: ARCHETYPES.map(a => ({ id: a.id, name: a.name })), METRICS, GROUPS, store, metrics, compare, group, sort, compileQuery, typeOf, isLand, isCreature, letter, removalInfo, countsAs, ROLES, isFix, labels, fixes, fixingColors, pairKey, parseCubeId, fetchCube, normalizeCube, lookupCards, autocomplete, parseCommands, runCommands, checkInbox, markInbox, download, imageFallback, toCsv, esc, norm };
 if (typeof module !== 'undefined') module.exports = root.Cube;
 })(typeof window !== 'undefined' ? window : globalThis);
